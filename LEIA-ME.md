@@ -1,4 +1,4 @@
-# Torneio Carmesim (protótipo 0.7)
+# Torneio Carmesim (protótipo 0.11)
 
 Auto-batalha em arena para até 8 jogadores, inspirada nas regras dos mapas custom de Blood Tournament (WC3).
 Nomes, unidades e visual são originais, então dá para publicar sem problema de direitos.
@@ -7,16 +7,21 @@ Nomes, unidades e visual são originais, então dá para publicar sem problema d
 - `index.html`: gráficos (Three.js low poly), interface e modo online (PeerJS/WebRTC)
 - `sprites.js`: sprites em pixel art de todos os personagens, desenhados por código (32 personagens × 4 quadros)
 - `core.js`: regras, dados das facções e heróis, simulação das lutas
-- `assets/`: fotos e sons dos heróis (precisam ir junto no zip)
+- `assets/`: fotos e sons dos heróis e `arte.js` (a sua arte desenhada dos personagens, embutida). Tudo precisa ir junto no zip
+- `assets/cenario.js`: cenário, efeitos e ícones desenhados. O que faltar usa o desenho antigo
 
 ## Regras (tiradas dos mapas)
 - 8 jogadores; 7 rodadas 1x1 em rodízio (todo mundo enfrenta todo mundo uma vez).
 - Ouro por rodada: 100, 100, 125, 150, 175, 200, 300. Tropas compradas são permanentes.
-- Sangue por rodada = valor do exército + valor das unidades que você matou + bônus do vencedor
-  (valor do que sobrou vivo + 600/400/200 nas rodadas 1 a 3), igual ao Blood Tournament v1.2b.
-- Rodadas bônus (após a 2ª e a 5ª): ondas de camponeses, cada abate vale Sangue.
-- Torneio final: campeões comprados com Sangue (2 de aluguel para todos + 4 próprios de cada facção); chave 1x8, 4x5, 2x7, 3x6; quartas, semi e final.
-- Até 55 unidades em campo por lado; o resto entra como reforço (como no mapa original).
+- Pontos: vitória 3, empate 1, derrota 0. Definem a chave final. Empate: Sangue ganho nas 7 rodadas, confronto direto (se forem só dois), sorteio do início.
+- Sangue por rodada = valor do exército + valor das unidades que você matou. O vencedor ganha também 120/90/60 (rodadas 1 a 3)
+  e metade do valor das tropas compradas que terminaram vivas em campo, até 30% do exército.
+- Sangue disponível (para gastar) e Sangue acumulado (histórico) são contas separadas: gastar nunca piora a classificação.
+- Compensação: quem está abaixo de 88% da mediana recebe 40% da diferença, até 25% do ganho mediano da rodada.
+- Venda de batalhões: 75% do Ouro, só na preparação, com desfazer. Campeões não podem ser vendidos.
+- Rodadas bônus (após a 2ª e a 5ª): camponeses, Invasão dos Mortos ou Caçada ao Chefe (só na segunda).
+- Torneio final: campeões comprados com Sangue (2 de aluguel para todos + 4 próprios de cada facção); chave 1x8, 4x5, 2x7, 3x6; quartas, semi e final. Quem perde disputa do 3º ao 8º lugar, ao mesmo tempo.
+- Até 70 unidades em campo por lado; o resto entra como reforço (como no mapa original).
 
 ## Heróis
 - Escolha 1 herói + qualquer facção. O herói não luta: constrói e assiste da beira da arena.
@@ -34,8 +39,8 @@ Nomes, unidades e visual são originais, então dá para publicar sem problema d
 ## Melhorias em relação aos mapas
 - Botão "Pronto" para pular a espera (voto -r do Reloaded), "Desfazer" compra.
 - Prévia do exército na arena durante a preparação.
-- Doação de Sangue para quem está atrás (opcional, como no Reloaded).
-- Bot assume o exército de quem cair da partida.
+- Compensação de Sangue para quem está atrás (opcional).
+- Bot assume o exército de quem cair da partida, e a pessoa volta para a mesma vaga entrando com o mesmo código no mesmo navegador.
 - Fúria após 35s (+8% de dano por segundo, curas pela metade) de luta: impede batalhas eternas (ex.: curandeiros se curando para sempre).
 - Velocidade 1x/2x/3x e lutas em paralelo no torneio final (no mapa eram uma por vez).
 
@@ -54,6 +59,43 @@ O modo online não funciona dentro do Claude (o navegador bloqueia WebRTC ali). 
 
 Dicas: o jogo roda no navegador do anfitrião, então ele precisa deixar a aba aberta e visível.
 Se alguém não conseguir conectar (rede de empresa/faculdade com NAT restrito), vai precisar de um servidor TURN.
+
+## Encaixar as imagens novas (grupos B a G)
+1. Ponha os PNG em `imagens-novas/`, com os nomes dos prompts (`B1-piso-castelo.png`, `C3-torre.png`...). Pode ser só uma parte.
+2. Rode `python3 ferramentas/encaixar-imagens.py imagens-novas assets/cenario.js conferencia.png` (precisa de Pillow, numpy e scipy).
+3. Ele limpa o fundo, separa os quadros, acerta o tamanho, costura as emendas dos pisos, avisa o que ficou estranho e monta a folha `conferencia.png`.
+- Tamanho no jogo, grade e velocidade de cada imagem ficam em `ferramentas/itens.json`.
+
+## Versão 0.11
+- **Economia nova** (números em `ECON`, no começo do `core.js`): bônus menores, limite nos sobreviventes, compensação pela mediana, pontos separados do Sangue, venda de batalhões.
+- **Funções das tropas**: tanque, infantaria, cavalaria, infiltrador, atirador, curandeiro, suporte e artilharia agora se movem e escolhem alvo de jeitos diferentes (`ROLES` e `AI`). Vida, dano e custo não mudaram.
+- **Ordens militares** no topo da loja: Avanço agressivo, Manter formação (padrão), Proteger retaguarda (`ORDERS`).
+- **Modificadores de arena** nas rodadas 3 e 5 (`MODS`), **eventos bônus** variados (`HORDES`, `BOSS`), **objetivos** na rodada 4 (`OBJ`), **Mercador errante** na rodada 6, desligado por padrão (`MERCH`).
+- **Disputa de lugares** de 3º a 8º, **revanche** com confirmação, **reconexão**, **opções de sala** e **reações** (tecla T).
+- Base pronta para magias futuras (`SPELLS`), ainda sem nenhuma magia.
+- Se o anfitrião fechar a aba, a partida acaba: não há servidor guardando o jogo.
+- Testes: `node ferramentas/testes.js` (26 testes de regras).
+
+## Versão 0.10
+- Pacote "Itens extras" no jogo: pisos, muralha, torre, árvores, lava, bichinhos, efeitos de luta, cartas do I.G.O.R, ícones, logo e telas de fundo.
+- 78 dos 79 itens. Falta só o espantalho (C29), que veio cortado; sangramento (F9) e arranhão duplo (F10) foram completados com os quadros que vieram.
+- `imagens-novas/` tem as imagens já limpas e com o nome certo; o pacote original está em `sprites-originais/Itens-extras.rar`. Quem consertou as folhas fatiadas foi `ferramentas/remontar-itens-extras.py`.
+
+## Versão 0.9
+- Topo direito só com ações: **Desfazer**, **Pronto**, **Velocidade** (1×/2×/3×) e **Menu** (tecla M).
+- Dentro do Menu: volume, gráfico (Sprites ou Modelos 3D, efeitos ligados ou não), jogo (loja automática, velocidade da câmera, como jogar) e sair do jogo.
+- **Loja** (tecla L) e **Placar** (tecla P) ficam na esquerda e dividem o mesmo espaço: abrir um fecha o outro. As teclas antigas (B e Tab) saíram.
+- Sprites novos do pacote "Campeões, Heróis e Unidades": 18 campeões, 3 heróis, 8 bichos do Petlove e 3 camponeses, com quadros de parado, andando, atacando, atordoado, conjurando e comemorando.
+- Auras no chão (velocidade, ataque, cura, proteção), projéteis, impactos, curas e poderes dos heróis desenhados.
+- As 20 tropas básicas também ganharam sprites novos (pacote "Todas as Facções"), com projéteis, impactos e curas próprios.
+
+## Versão 0.8
+- Botão **Sair** no topo: pergunta antes ("a partida não será salva") e volta para o menu.
+- **Loja** (tecla B) e **Placar** (tecla Tab) abrem e fecham. Abrem sozinhos na estratégia, fecham sozinhos no combate, e dá para abrir quando quiser.
+- I.G.O.R: a magia mostra 4 cartas; o roubo de ouro ou Sangue sempre desconta do adversário (se ele não tiver, fica devendo e desconta da próxima renda); toca o áudio Smoke quando é escolhido no menu.
+- **Petlove** (só o I.G.O.R): 180 de Sangue, 1 vez por partida, durante a luta (botão roxo ou tecla E). Vêm 2 bichos sorteados entre os 8, lutam 15s e vão embora. Cada um tem seu especial (ver Bestiário).
+- **Modo visual "Arte"** (padrão): usa os sprites que você mandou, com 6 quadros de animação e um anel da cor do time no chão. O botão Visual (tecla V) alterna Arte → Pixel → 3D. Quem ainda não tem arte (balistas, campeões novos, camponeses) aparece em pixel art.
+- Bestiário mostra a arte desenhada e ganhou a seção do Petlove.
 
 ## Versão 0.7
 - Cenários: cada metade da arena ganha o cenário da facção de quem está ali, no chão e em volta.

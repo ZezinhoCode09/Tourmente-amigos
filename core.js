@@ -9,6 +9,102 @@ const PCOL = ['#e03131', '#1c7ed6', '#2f9e44', '#f08c00', '#9c36b5', '#1098ad', 
 const PCN = ['Vermelho', 'Azul', 'Verde', 'Laranja', 'Roxo', 'Ciano', 'Rosa', 'Cinza'];
 const BOTN = ['Aldric', 'Brana', 'Corvo', 'Dagna', 'Ewan', 'Fenna', 'Gorm', 'Hilda'];
 
+// ======================= CONFIGURAÇÃO DE BALANCEAMENTO =======================
+// Tudo o que foi pensado para ser ajustado fica aqui. Os textos da tela leem estes números.
+const ECON = {
+  winBonus: [120, 90, 60, 0, 0, 0, 0],     // Sangue fixo do vencedor nas rodadas 1 a 7
+  surv: { rate: .5, cap: .3 },             // sobreviventes viram 50% do valor, até 30% do exército
+  comp: { elig: .88, rate: .4, cap: .25 }, // compensação: abaixo de 88% da mediana, 40% da diferença, até 25% da mediana dos ganhos
+  sell: .75,                               // reembolso da venda
+  pts: { win: 3, draw: 1, loss: 0 },       // classificação
+  botKeep: 400,                            // Sangue que os robôs guardam ao comprar melhorias antes do torneio final
+};
+const AI = {
+  on: true,          // false = todo mundo ataca o mais próximo (como na 0.10)
+  flank: 7,          // segundos que uma unidade móvel insiste em dar a volta
+  kite: 1.2,         // segundos de recuo que cada atirador tem na luta inteira
+  clus: .2,          // metros de preferência da artilharia por inimigo a mais no alvo
+  hunt: { ass: 9, cav: 6 }, // metros de preferência de infiltradores e cavalaria pela retaguarda
+  gform: 3,          // metros de preferência dos tanques por quem ameaça a retaguarda
+  gfrac: 3,          // 1 em cada 3 tropas de defesa vira guarda na ordem Proteger retaguarda
+  gpref: 4,          // metros de preferência por quem ameaça a retaguarda nessa ordem
+  guard: 5,          // segundos que a guarda da retaguarda segura a posição
+  chase: 5,          // segundos sem acertar ninguém antes de trocar para o alvo mais próximo
+  idle: 3,           // segundos parada antes de ignorar a formação
+  gap: { arq: .5, sup: 2.5, cur: 2, art: 5 }, // metros atrás da linha de frente
+};
+// Modificadores de arena: r = alcance à distância, h = cura, w = largura, s = velocidade, f = segundo em que a Fúria começa
+const MODS = {
+  trad: { n: 'Arena tradicional', d: 'Nenhuma alteração.' },
+  nevoa: { n: 'Névoa de Guerra', d: 'Tropas à distância com 15% menos alcance.', r: .85 },
+  eclipse: { n: 'Eclipse Carmesim', d: 'Curas 25% mais fracas.', h: .75 },
+  estreita: { n: 'Arena Estreita', d: 'Arena 20% mais estreita nas laterais.', w: .8 },
+  ventos: { n: 'Ventos da Guerra', d: 'Todos andam 15% mais rápido.', s: 1.15 },
+  furia: { n: 'Fúria Antecipada', d: 'A Fúria começa aos 25 segundos.', f: 25 },
+  cerco: { n: 'Cerco Prolongado', d: 'A Fúria começa só aos 45 segundos.', f: 45 },
+};
+const MOD_ROUNDS = [3, 5];
+const FURY_T = 35;
+// Ordens militares: só mudam o comportamento, nunca os números das tropas
+const ORDERS = {
+  agr: { n: 'Avanço agressivo', d: 'Todos avançam sem esperar. Tropas rápidas tentam dar a volta pelos lados.' },
+  form: { n: 'Manter formação', d: 'O exército anda junto, com a linha de frente protegendo quem ataca de longe.' },
+  prot: { n: 'Proteger retaguarda', d: 'Tropas de defesa ficam perto de arqueiros, curandeiros e artilharia para barrar invasores.' },
+};
+const ROLE_N = { tan: 'Tanque', inf: 'Infantaria', cav: 'Cavalaria', ass: 'Infiltrador', arq: 'Atirador', cur: 'Curandeiro', sup: 'Suporte', art: 'Artilharia' };
+// [função principal, função secundária]
+const ROLES = {
+  lanc: ['inf', 'tan'], best: ['arq'], cour: ['tan', 'cav'], cler: ['cur', 'sup'], bali: ['art'],
+  saq: ['inf'], mach: ['arq'], brut: ['tan', 'inf'], tamb: ['sup'], lobo: ['cav'],
+  carn: ['inf'], osso: ['arq'], golem: ['tan', 'inf'], necr: ['sup', 'arq'], espe: ['ass'],
+  caca: ['inf', 'arq'], dria: ['arq'], guar: ['tan'], drui: ['cur', 'sup'], mari: ['arq'],
+  merc: ['inf'], cacr: ['arq'], pala: ['tan', 'cur'], cata: ['art'], grif: ['cav'], colo: ['tan'],
+  xama: ['sup', 'arq'], chef: ['inf', 'sup'], serp: ['arq'], tita: ['tan', 'inf'], ritu: ['sup'], lich: ['sup', 'art'],
+  abom: ['tan', 'inf'], drag: ['arq', 'art'], fada: ['cur', 'sup'], cent: ['arq', 'cav'], urso: ['tan', 'inf'], anci: ['tan', 'cur'],
+};
+// Eventos bônus. v = Sangue por abate; as três classes entram com a mesma frequência em todas as hordas
+const HORDES = {
+  campo: { n: 'Massacre de Camponeses', d: 'Ondas de camponeses por 40 segundos. Cada abate vale Sangue.' },
+  mortos: { n: 'Invasão dos Mortos', d: 'Ondas de mortos por 40 segundos: menos vida, mas alguns atiram de longe. Cada abate vale Sangue.', list: [
+    { n: 'Carniçais', v: 5, u: { hp: 55, dmg: 6, as: 1.1, range: .8, speed: 3.4, shape: 'inf', size: .85 } },
+    { n: 'Arqueiros Ossudos', v: 10, u: { hp: 130, dmg: 8, as: 1.6, range: 6, speed: 2.8, shape: 'archer', size: .95, proj: 1 } },
+    { n: 'Golem de Carne', v: 25, u: { hp: 430, dmg: 15, as: 1.5, range: 1.2, speed: 2.8, shape: 'giant', size: 1.3 } },
+  ] },
+};
+// Chefes: números próprios, separados dos campeões. budget = Sangue por tirar 100% da vida; derrotar dá +10%
+const BOSS = { n: 'Caçada ao Chefe', d: 'Um chefe gigante por 40 segundos. O Sangue depende de quanta vida você tirar; derrotar dá 10% a mais.', budget: 1600, kill: .1, list: [
+  { k: 'tita', n: 'Titã', u: { hp: 21000, dmg: 95, as: 1.3, range: 1.8, speed: 2.4, shape: 'giant', size: 3.6, splash: [3, .6] } },
+  { k: 'drag', n: 'Dragão de Ossos', u: { hp: 22500, dmg: 80, as: 1.6, range: 6, speed: 3.2, shape: 'flyer', size: 3.2, proj: 1, splash: [3, .6], fly: 1 } },
+  { k: 'anci', n: 'Ancião da Floresta', u: { hp: 22000, dmg: 90, as: 1.5, range: 1.8, speed: 2, shape: 'giant', size: 3.6, splash: [2.8, .5], thorns: .1 } },
+] };
+const PVE = { bonus1: ['campo', 'mortos'], bonus2: ['campo', 'mortos', 'chefe'] };
+// Objetivos secundários: 1 escolha por partida, na preparação da rodada indicada
+const OBJ = { round: 4, list: {
+  resist: { n: 'Resistência', d: 'Vencer com pelo menos 40% do valor do exército vivo em campo.', v: 40, x: .4 },
+  ultima: { n: 'Última resistência', d: 'Perder, mas eliminar pelo menos 70% do exército rival.', v: 40, x: .7 },
+  decis: { n: 'Confronto decisivo', d: 'Eliminar 90% do exército rival antes de a Fúria começar.', v: 50, x: .9 },
+  mestre: { n: 'Mestre da estratégia', d: 'Vencer sem usar o poder do herói.', v: 50 },
+} };
+// Mercador errante: proposta em teste, por isso vem desligado. Só aceita Ouro e vale para a luta seguinte
+const MERCH = { round: 6, offers: {
+  aux: { n: 'Mercenários auxiliares', d: '4 mercenários lutam só na próxima luta.', cost: 40, count: 4, u: { hp: 200, dmg: 14, as: 1.1, range: .9, speed: 3.4, shape: 'inf', size: 1.1 } },
+  racao: { n: 'Ração de guerra', d: 'Tropas com +8% de vida na próxima luta.', cost: 45, hp: 1.08 },
+  amolar: { n: 'Pedra de amolar', d: 'Tropas com +6% de dano na próxima luta.', cost: 45, dmg: 1.06 },
+} };
+const EMOTES = { cd: 5, list: { rir: { n: 'Kkkk!', a: 'gata' }, medo: { n: 'Ai, ai, ai...', a: 'cao' }, raiva: { n: 'Grrr!', a: 'pastor' }, fofo: { n: 'Miau?', a: 'gatinho' }, vem: { n: 'Pode vir!', a: 'brut' }, choro: { n: 'Só queria meu milho...', a: 'p0' } } };
+// Opções da sala. chaos fica reservado para um modo futuro e ainda não faz nada
+const OPTS = { donation: true, mods: true, pve: true, consol: true, obj: true, merch: false, emotes: true, chaos: false };
+
+// ---------------- Magias (estrutura pronta, nenhuma magia no jogo ainda) ----------------
+// defSpell({ id, n, cost, when: 'battle', target: 'area'|'mapa', area (quadrados), dur (s), max (usos por luta), heroes, can(game, p), start(arena, lado, x, z), tick(arena, efeito, dt), end(arena, efeito), fx })
+// start/tick/end rodam igual em todos os computadores: usar só arena.rng() para sorteio. O anfitrião valida custo, limite e condições em Game.useSpell.
+const SPELLS = {};
+function defSpell(d) {
+  if (!d || !d.id || !(d.cost >= 0) || !d.n) throw new Error('Magia incompleta');
+  SPELLS[d.id] = Object.assign({ when: 'battle', target: 'area', area: 3, dur: 0, max: 1 }, d); return SPELLS[d.id];
+}
+// =============================================================================
+
 const FACTIONS = {
   ferro: { n: 'Legião de Ferro', d: 'Infantaria disciplinada, curandeiras e balistas de longo alcance.', squads: [
     { k: 'lanc', n: 'Lanceiros', cost: 30, count: 6, u: { hp: 140, dmg: 11, as: 1.1, range: .8, speed: 3, shape: 'inf', size: 1 } },
@@ -87,6 +183,7 @@ const CHAMPS = [
 // campeões que um jogador pode comprar: os genéricos e os da própria facção
 const champsFor = fac => CHAMPS.filter(c => !c.fac || c.fac === fac);
 const CHAMP = {}; for (const c of CHAMPS) CHAMP[c.k] = c;
+const THORN_FX = new Set(['Urso Guardião', 'Guardiões de Casca']); // só visual
 
 const PEASANTS = [
   { n: 'Camponês', v: 5, u: { hp: 60, dmg: 5, as: 1.2, range: .8, speed: 3, shape: 'peasant', size: .85 } },
@@ -94,17 +191,31 @@ const PEASANTS = [
   { n: 'Camponês Possuído', v: 25, u: { hp: 400, dmg: 14, as: 1.1, range: .9, speed: 3.2, shape: 'peasant', size: 1.15 } },
 ];
 
+// Petlove do I.G.O.R: 2 bichos sorteados lutam por 15s (1 vez por partida, custa Sangue).
+const PET_COST = 180, PET_TIME = 15, PET_N = 2;
+const PETS = [
+  { k: 'gata', n: 'Gata Pretinha', u: { hp: 220, dmg: 32, as: 1.04, range: .8, speed: 4.5, shape: 'beast', size: .8, taunt: 6 }, sp: 'Língua Debochada: ataca 25% mais rápido e provoca os inimigos perto (eles atacam ela)' },
+  { k: 'cao', n: 'Cachorro Assustado', u: { hp: 480, dmg: 45, as: 1.2, range: .8, speed: 3.8, shape: 'beast', size: .95, stunHit: [.2, 1] }, sp: 'Olhar Atordoante: 20% de chance de atordoar por 1s' },
+  { k: 'gatinho', n: 'Gatinho Branco e Rajado', u: { hp: 160, dmg: 22, as: 1, range: .8, speed: 4.8, shape: 'beast', size: .6, evade: .35, nocol: 1 }, sp: 'Agilidade Miúda: 35% de esquiva e passa por entre as unidades' },
+  { k: 'pastor', n: 'Cão Pastor Vira-lata', u: { hp: 650, dmg: 58, as: 1.4, range: .9, speed: 3.6, shape: 'beast', size: 1.1, bleed: [10, 3] }, sp: 'Mordida Feroz: sangramento de 10 de dano por segundo por 3s' },
+  { k: 'salsicha', n: 'Cão Salsicha', u: { hp: 340, dmg: 38, as: 1.2, range: .8, speed: 4.2, shape: 'beast', size: .8, slowHit: [.3, 2] }, sp: 'Mordida no Calcanhar: o alvo anda 30% mais devagar por 2s' },
+  { k: 'siames', n: 'Gato Siamês', u: { hp: 250, dmg: 35, as: 1.2, range: .8, speed: 4.4, shape: 'beast', size: .8, bloodKill: 10 }, sp: 'Gatuno: rouba 10 de Sangue do adversário por abate' },
+  { k: 'malhado', n: 'Gato Malhado', u: { hp: 230, dmg: 30, as: 1.2, range: .8, speed: 4.3, shape: 'beast', size: .8, cleave: 2 }, sp: 'Arranhão Duplo: acerta 2 alvos próximos' },
+  { k: 'caopreto', n: 'Cão Preto de Coleira Verde', u: { hp: 360, dmg: 42, as: 1.2, range: .8, speed: 4, shape: 'beast', size: .95, aura: { arm: .1 } }, sp: 'Proteção Canina: aliados recebem 10% menos dano enquanto ele estiver vivo' },
+];
+const PET = {}; for (const q of PETS) { PET[q.k] = q; q.s = null; }
+
 const SCHEDULE = [
   { t: 'vs', r: 1 }, { t: 'vs', r: 2 }, { t: 'bonus', r: 1 }, { t: 'vs', r: 3 }, { t: 'vs', r: 4 }, { t: 'vs', r: 5 },
   { t: 'bonus', r: 2 }, { t: 'vs', r: 6 }, { t: 'vs', r: 7 }, { t: 'final', r: 0 }, { t: 'final', r: 1 }, { t: 'final', r: 2 },
 ];
 const FINAL_N = ['Quartas de final', 'Semifinais', 'Grande final'];
 const GOLD = [100, 100, 125, 150, 175, 200, 300];
-const EARLY = [350, 250, 150];
-function stepLabel(s) {
+const pveInfo = v => v && v.k === 'chefe' ? BOSS : HORDES[v && v.k] || HORDES.campo;
+function stepLabel(s, pve) {
   if (!s) return '';
   if (s.t === 'vs') return 'Rodada ' + s.r + ' de 7';
-  if (s.t === 'bonus') return 'Bônus ' + s.r + ': Massacre de Camponeses';
+  if (s.t === 'bonus') return 'Bônus ' + s.r + ': ' + (pve ? pveInfo(pve).n : HORDES.campo.n);
   return FINAL_N[s.r];
 }
 function prepTime(step) {
@@ -128,13 +239,14 @@ const NCELLS = GRID.cols * GRID.rows;
 // Heróis: qualquer herói com qualquer facção.
 const HEROES = {
   miguel: { n: 'Miguel Jackinho Travesso', sp: 'Travadinha', area: 5, d: 'Você escolhe uma área de 5×5 quadrados: um gritinho trava os inimigos ali por 2s e depois eles atacam 25% mais devagar por mais 2s.' },
-  igor: { n: 'I.G.O.R', full: 'Issac Gamote Otavius Roka', sp: 'Trambicagem', area: 0, d: 'Vale para o mapa todo. Tira 1 de 4 cartas: tropa básica extra; +12% de ataque ou vida por 6s; rouba 10% do ouro do inimigo (mín. 15); ou rouba 3% do Sangue dele depois da luta (mín. 30, máx. 150).' },
+  igor: { n: 'I.G.O.R', full: 'Issac Gamote Otavius Roka', sp: 'Trambicagem', area: 0, d: 'Vale para o mapa todo. Tira 1 de 4 cartas: tropa básica extra; +12% de ataque ou vida por 6s; rouba 10% do ouro do inimigo (mín. 15); ou rouba 3% do Sangue dele depois da luta (mín. 30, máx. 150). Petlove: 1 vez por partida, por 180 de Sangue, invoca 2 dos seus bichos por 15s.' },
   axe: { n: 'Axé Rosa', sp: 'Welcome to the web world', area: 4, d: 'Você escolhe uma área de 4×4 quadrados: durante 5s caem 2 códigos por inimigo ali (mín. 10, máx. 24), 8 de dano cada (12 depois da 5ª rodada).' },
 };
 // Herói não luta: fica na beira da arena e solta o poder 1 vez por luta.
 const SQ = 3; // tamanho de um quadrado em metros (igual à grade de construção)
-function areaCenter(h, x, z, plat) {
-  const n = HEROES[h].area; if (!n) return [0, 0];
+const areaCenter = (h, x, z, plat) => snapArea(HEROES[h].area, x, z, plat);
+function snapArea(n, x, z, plat) {
+  if (!n) return [0, 0];
   const half = n * SQ / 2;
   let cx = n % 2 ? (Math.floor(x / SQ) + .5) * SQ : Math.round(x / SQ) * SQ;
   let cz = n % 2 ? (Math.floor(z / SQ) + .5) * SQ : Math.round(z / SQ) * SQ;
@@ -144,7 +256,17 @@ function areaCenter(h, x, z, plat) {
 
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function finish(s) { s.r = .45 * s.size; s.mel = s.range < 2; s.mass = s.size * s.size; return s; }
+function finish(s, k) {
+  s.r = .45 * s.size; s.mel = s.range < 2; s.mass = s.size * s.size;
+  const R = ROLES[k] || [s.heal ? 'cur' : s.range >= 12 ? 'art' : s.range >= 2 ? 'arq' : 'inf'];
+  s.role = R[0]; s.role2 = R[1] || '';
+  s.back = !s.mel && s.role !== 'cav' && s.role !== 'ass' && s.role !== 'inf'; // retaguarda: quem os invasores procuram
+  s.frontl = s.role === 'tan' || s.role === 'inf';                        // linha de frente: referência da formação
+  s.mob = s.role === 'cav'; s.mob2 = s.role2 === 'cav' && s.mel;                                               // tenta dar a volta
+  s.def = s.role === 'tan' || s.role2 === 'tan';                          // pode ficar de guarda
+  s.clus = !!s.splash && (s.role === 'art' || s.role2 === 'art');         // mira onde há mais gente junta
+  return s;
+}
 // Monta o exército: herói e campeões primeiro, depois cada quadrado da frente para trás.
 // Cada unidade sai com posição d (distância do centro, para o lado do dono) e z.
 function lay(n, cd, cz, size) {
@@ -152,12 +274,12 @@ function lay(n, cd, cz, size) {
   for (let i = 0; i < n; i++) { const r = Math.floor(i / k), c = i % k, nc = Math.min(k, n - r * k); out.push([cd + (r - (nr - 1) / 2) * sp, cz + (c - (nc - 1) / 2) * sp]); }
   return out;
 }
-function squadStats(sq, upg) { const s = Object.assign({}, sq.u, { name: sq.n }); for (const k of upg || []) if (UPG[k]) UPG[k].a(s); return finish(s); }
+function squadStats(sq, upg, boon) { const s = Object.assign({}, sq.u, { name: sq.n }); for (const k of upg || []) if (UPG[k]) UPG[k].a(s); const B = MERCH.offers[boon]; if (B) { if (B.hp) s.hp *= B.hp; if (B.dmg) s.dmg *= B.dmg; } return finish(s, sq.k); }
 function buildArmy(d) {
   const f = FACTIONS[d.faction], out = [];
   const front = GRID.front - 1.5, back = GRID.front + GRID.cols * GRID.cell + 1.5;
   const cs = {};
-  const champStats = k => cs[k] || (cs[k] = finish(Object.assign({}, CHAMP[k].u, { name: CHAMP[k].n, champ: 1 })));
+  const champStats = k => cs[k] || (cs[k] = finish(Object.assign({}, CHAMP[k].u, { name: CHAMP[k].n, champ: 1 }), k));
   // campeões posicionados na grade entram primeiro (sempre em campo)
   for (const c of Object.keys(d.cells || {}).map(Number).sort((a, b) => (a % GRID.cols) - (b % GRID.cols) || a - b)) {
     const v = d.cells[c]; if (typeof v !== 'string' || v.slice(0, 2) !== 'c:' || !CHAMP[v.slice(2)]) continue;
@@ -176,10 +298,11 @@ function buildArmy(d) {
   const st = {};
   for (const c of cells) {
     const sq = f.squads.find(q => q.k === d.cells[c]); if (!sq) continue;
-    const s = st[sq.k] || (st[sq.k] = squadStats(sq, d.upg));
+    const s = st[sq.k] || (st[sq.k] = squadStats(sq, d.upg, d.merc));
     const L = cellLocal(c);
-    for (const [dd, zz] of lay(sq.count, L.d, L.z, s.size)) out.push({ s, value: sq.cost / sq.count, d: dd, z: zz });
+    for (const [dd, zz] of lay(sq.count, L.d, L.z, s.size)) out.push({ s, value: sq.cost / sq.count, own: 1, d: dd, z: zz });
   }
+  if (d.merc === 'aux') { const A = MERCH.offers.aux, s = finish(Object.assign({ name: 'Mercenários' }, A.u), 'merc'); for (let i = 0; i < A.count; i++) out.unshift({ s, value: 0, d: front, z: (i - (A.count - 1) / 2) * 3 }); }
   const b0 = f.squads[0];
   return { list: out, basic: { s: squadStats(b0, d.upg), value: b0.cost / b0.count, n: b0.count } };
 }
@@ -188,22 +311,42 @@ function cat(s) { return s.mel ? 0 : (s.range >= 12 ? 2 : 1); }
 class Arena {
   constructor(def, rng) {
     this.pi = def.plat; this.plat = PLATS[def.plat]; this.rng = rng;
+    const M = this.mod = MODS[def.mod] || MODS.trad; this.mR = M.r || 1; this.mH = M.h || 1; this.mS = M.s || 1; this.furyT = M.f || FURY_T;
+    const mW = M.w || 1; if (mW !== 1) this.plat = Object.assign({}, this.plat, { hz: this.plat.hz * mW });
+    this.spells = []; this.contact = false; this.nt = 0; this.pve = def.pve || null;
     this.units = []; this.projs = []; this.ev = []; this.t = 0; this.done = false; this.winner = -1;
     this.fury = 1; this.kills = {}; this.peas = !!def.peasants; this.final = !!def.final; this.late = !!def.late; this.wave = 0; this.spawnT = 1.5; this.nid = 0; this.ndead = 0;
-    this.sides = def.sides.map((d, i) => ({ pid: d ? d.pid : -1, reserve: [], alive: 0, aAS: 0, aDM: 0, sign: i ? 1 : -1 }));
+    this.sides = def.sides.map((d, i) => ({ pid: d ? d.pid : -1, reserve: [], alive: 0, aAS: 0, aDM: 0, sign: i ? 1 : -1, order: d && ORDERS[d.order] ? d.order : d ? 'form' : 'agr', own0: 0, lost: 0, sp: {}, fn: 0, fq: 0, bn: 0, bx: 0, bz: 0, pace: 9 }));
     this.codes = []; this.steals = [];
     def.sides.forEach((d, i) => {
       if (!d) return;
       const A = buildArmy(d), S = this.sides[i];
-      S.basic = A.basic; S.buffAtk = 0; S.web = 0; S.stole = false; S.hero = d.hero; S.used = false; S.auto = !!d.auto; S.autoT = 3 + rng() * 6; S.src = { pid: d.pid, side: i, dead: true, s: {} };
+      S.basic = A.basic; S.buffAtk = 0; S.web = 0; S.stole = false; S.hero = d.hero; S.used = false; S.auto = !!d.auto && d.obj !== 'mestre'; S.autoT = 3 + rng() * 6; S.src = { pid: d.pid, side: i, dead: true, s: {} };
       S.reserve = A.list.slice(ACTIVE_CAP).reverse();
-      for (const t of A.list.slice(0, ACTIVE_CAP)) this.add(t, i, S.sign * Math.min(this.plat.hx - .6, t.d), Math.max(-this.plat.hz + .6, Math.min(this.plat.hz - .6, t.z)));
+      for (const t of A.list) if (t.own) S.own0 += t.value;
+      for (const t of A.list.slice(0, ACTIVE_CAP)) this.add(t, i, S.sign * Math.min(this.plat.hx - .6, t.d), Math.max(-this.plat.hz + .6, Math.min(this.plat.hz - .6, t.z * mW)));
+      this.plan0(i);
     });
+    // arena estreita: afasta quem nasceu apertado antes de a luta começar
+    if (mW !== 1) for (let k = 0; k < 24; k++) this.separate(true);
+    if (this.pve && this.pve.k === 'chefe') {
+      const B = BOSS.list[this.pve.b | 0] || BOSS.list[0];
+      this.boss = this.add({ s: finish(Object.assign({ name: B.n, boss: 1 }, B.u), B.k), value: 0 }, 1, this.plat.hx * .6, 0);
+    }
+  }
+  // papel de cada unidade na ordem escolhida
+  plan0(si) {
+    const S = this.sides[si], us = this.units.filter(u => u.side === si), hasBack = us.some(u => u.s.back), tanks = us.some(u => u.s.def);
+    let n = 0;
+    for (const u of us) {
+      if (u.s.mob || u.s.mob2 && S.order === 'agr') u.fk = S.order === 'agr' || (S.order === 'form' && Math.abs(u.z) > this.plat.hz * .45) ? 1 : 0;
+      if (S.order === 'prot' && hasBack) { if (tanks ? u.s.def && n++ % AI.gfrac === 0 : u.s.role === 'inf' && n++ % (AI.gfrac + 1) === 0) u.gd = 1; }
+    }
   }
   add(t, si, x, z) {
     const S = this.sides[si];
     const u = { id: this.nid++, s: t.s, value: t.value, pid: S.pid, side: si, x, z, px: x, pz: z, hp: t.s.hp, max: t.s.hp,
-      cd: this.rng() * t.s.as, hcd: 1, rt: 0, scd: 3, stun: 0, shield: 0, shT: 0, tgt: null, fx: -S.sign, fz: 0, flash: 0, atk: 0, dead: false, born: this.t };
+      cd: this.rng() * t.s.as, hcd: 1, rt: 0, scd: 3, stun: 0, shield: 0, shT: 0, tgt: null, fx: -S.sign, fz: 0, flash: 0, atk: 0, dead: false, born: this.t, own: t.own ? 1 : 0, fk: 0, fkT: 0, gd: 0, kb: AI.kite, dry: 0, still: 0, free: 0 };
     this.units.push(u); S.alive++; return u;
   }
   reinforce(si) {
@@ -211,6 +354,8 @@ class Arena {
     this.add(t, si, S.sign * (this.plat.hx - 1), (this.rng() * 2 - 1) * (this.plat.hz - 2));
   }
   remaining(si) { let v = 0; for (const u of this.units) if (!u.dead && u.side === si) v += u.value; for (const t of this.sides[si].reserve) v += t.value; return v; }
+  // valor das tropas compradas que estão vivas e em campo (sem reservas, invocações e auxiliares)
+  survivors(si) { let v = 0; for (const u of this.units) if (!u.dead && u.side === si && u.own) v += u.value; return v; }
   nearest(u) {
     let best = null, bd = 1e18;
     for (const e of this.units) {
@@ -223,28 +368,35 @@ class Arena {
   dmg(t, d, src) {
     if (t.dead) return;
     if (t.s.armor) d *= 1 - t.s.armor;
+    const TS = this.sides[t.side]; if (TS && TS.aArm) d *= 1 - TS.aArm;
     if (t.shield > 0) { const a = Math.min(t.shield, d); t.shield -= a; d -= a; }
     t.hp -= d; t.flash = .12;
     if (t.hp <= 0) this.kill(t, src);
   }
   kill(t, src) {
     t.dead = true; this.ndead++;
-    const S = this.sides[t.side]; S.alive--;
+    const S = this.sides[t.side]; S.alive--; if (t.own) S.lost += t.value;
     this.ev.push({ k: 'die', x: t.x, z: t.z, sz: t.s.size });
     if (src && src.pid >= 0 && src.side !== t.side) this.kills[src.pid] = (this.kills[src.pid] || 0) + t.value;
+    if (src && src.s && src.s.bloodKill && src.side !== t.side) { const O = this.sides[t.side]; if (O.pid >= 0) { let st = this.steals.find(x => x.pet && x.to === src.pid); if (!st) { st = { from: O.pid, to: src.pid, kind: 'blood', amt: 0, pet: 1 }; this.steals.push(st); } st.amt += src.s.bloodKill; this.ev.push({ k: 'steal', x: src.x, z: src.z }); } }
     this.reinforce(t.side);
   }
   hit(u, t, mult, primary) {
     if (t.dead) return;
-    if (t.s.evade && this.rng() < t.s.evade) return;
+    if (t.s.evade && this.rng() < t.s.evade) { this.ev.push({ k: 'dodge', x: t.x, z: t.z, fly: t.s.fly }); return; }
     const S = this.sides[u.side]; const s = u.s;
     let d = s.dmg * mult * (1 + S.aDM) * this.fury * (S.buffAtk > 0 ? 1.12 : 1);
-    if (s.crit && this.rng() < s.crit[0]) d *= s.crit[1];
+    if (s.crit && this.rng() < s.crit[0]) { d *= s.crit[1]; this.ev.push({ k: 'crit', x: t.x, z: t.z, fly: t.s.fly }); }
     const tx = t.x, tz = t.z;
     this.dmg(t, d, u);
+    if (s.stunHit && !t.dead && this.rng() < s.stunHit[0]) t.stun = Math.max(t.stun, s.stunHit[1]);
+    if (s.bleed && !t.dead) { t.bleed = s.bleed[1]; t.bdps = s.bleed[0]; t.bsrc = u; }
+    if (s.slowHit && !t.dead) { t.mslow = s.slowHit[1]; t.mslowK = 1 - s.slowHit[0]; }
+    if (s.cleave && primary) { let best = null, bd = 4; for (const e of this.units) { if (e === t || e.dead || e.side === u.side) continue; const dx = e.x - tx, dz = e.z - tz, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; best = e; } } if (best) { this.ev.push({ k: 'cleave', x: (tx + best.x) / 2, z: (tz + best.z) / 2 }); this.dmg(best, d, u); } }
     if (s.lifesteal && !u.dead) u.hp = Math.min(u.max, u.hp + d * s.lifesteal);
-    if (t.s.thorns && s.mel && !u.dead) this.dmg(u, d * t.s.thorns, t);
+    if (t.s.thorns && s.mel && !u.dead) { this.dmg(u, d * t.s.thorns, t); if (THORN_FX.has(t.s.name) && !(this.t - t.thFx < .8)) { t.thFx = this.t; this.ev.push({ k: 'thorn', n: t.s.name, x: tx, z: tz }); } }
     if (!primary) return;
+    this.ev.push({ k: 'hit', n: s.name, x: tx, z: tz, x0: u.x, z0: u.z, fly: t.s.fly });
     if (s.splash) {
       const r2 = s.splash[0] * s.splash[0];
       for (const e of this.units) {
@@ -262,7 +414,7 @@ class Arena {
         }
         if (!best) break;
         m *= s.bounce[1]; hitIds.push(best.id);
-        this.ev.push({ k: 'zap', x0: cur.x, z0: cur.z, x1: best.x, z1: best.z, fly: best.s.fly });
+        this.ev.push({ k: 'zap', n: s.name, x0: cur.x, z0: cur.z, x1: best.x, z1: best.z, fly: best.s.fly });
         this.dmg(best, m, u); cur = best;
       }
     }
@@ -270,23 +422,27 @@ class Arena {
   step(dt) {
     if (this.done) return;
     this.t += dt;
-    // Fúria: depois de 35s o dano cresce 8% por segundo e curas caem pela metade, para nenhuma luta travar.
-    this.fury = this.t > 35 ? 1 + (this.t - 35) * .08 : 1;
-    for (const S of this.sides) { S.aAS = 0; S.aDM = 0; if (S.buffAtk > 0) S.buffAtk -= dt; }
-    this.webStep(dt);
+    // Fúria: depois de 35s (ou do tempo do modificador) o dano cresce 8% por segundo e curas caem pela metade, para nenhuma luta travar.
+    this.fury = this.t > this.furyT ? 1 + (this.t - this.furyT) * .08 : 1;
+    for (const S of this.sides) { S.aAS = 0; S.aDM = 0; S.aArm = 0; if (S.buffAtk > 0) S.buffAtk -= dt; }
+    this.webStep(dt); this.spellStep(dt);
     for (let i = 0; i < this.sides.length; i++) { const S = this.sides[i]; if (S.auto && !S.used && this.t >= S.autoT) this.autoCast(i); }
     for (const u of this.units) {
       if (u.dead || !u.s.aura) continue;
       const S = this.sides[u.side];
       if (u.s.aura.as) S.aAS = Math.min(.5, S.aAS + u.s.aura.as);
       if (u.s.aura.dmg) S.aDM = Math.min(.5, S.aDM + u.s.aura.dmg);
+      if (u.s.aura.arm) S.aArm = Math.min(.3, S.aArm + u.s.aura.arm);
     }
-    const us = this.units;
+    const us = this.units; const ai = AI.on; if (ai && this.nt-- <= 0) { this.nt = 4; this.lines(); }
     for (let i = 0; i < us.length; i++) {
       const u = us[i]; if (u.dead) continue;
       const s = u.s;
       u.px = u.x; u.pz = u.z; u.flash -= dt; u.atk -= dt;
       if (u.shT > 0) { u.shT -= dt; if (u.shT <= 0) u.shield = 0; }
+      if (u.life !== undefined) { u.life -= dt; if (u.life <= 0) { this.expire(u); continue; } }
+      if (u.bleed > 0) { u.bleed -= dt; this.dmg(u, u.bdps * dt, u.bsrc); if (u.dead) continue; }
+      if (u.mslow > 0) u.mslow -= dt;
       if (u.stun > 0) { u.stun -= dt; continue; }
       if (u.slow > 0) { u.slow -= dt; u.cd -= dt * .75; } else u.cd -= dt;
       if (s.heal) {
@@ -299,47 +455,31 @@ class Arena {
             const dx = e.x - u.x, dz = e.z - u.z; if (dx * dx + dz * dz > r2) continue;
             br = q; best = e;
           }
-          if (best) { best.hp = Math.min(best.max, best.hp + s.heal[0] * (this.t > 35 ? .5 : 1)); u.hcd = s.heal[1]; this.ev.push({ k: 'heal', x: best.x, z: best.z }); }
-          else u.hcd = .3;
+          if (best) { best.hp = Math.min(best.max, best.hp + s.heal[0] * this.mH * (this.t > this.furyT ? .5 : 1)); u.hcd = s.heal[1]; u.healed = 1; this.ev.push({ k: 'heal', n: s.name, x: best.x, z: best.z }); }
+          else { u.hcd = .3; if (ai) this.farWound(u); }
         }
       }
-      u.rt -= dt;
-      if (!u.tgt || u.tgt.dead || u.rt <= 0) { u.tgt = this.nearest(u); u.rt = .5; }
+      const mv = s.speed * this.mS * (u.mslow > 0 ? u.mslowK : 1);
+      u.rt -= dt; u.dry += dt; if (u.free > 0) u.free -= dt;
+      if (!u.tgt || u.tgt.dead || u.rt <= 0) { u.tgt = this.taunter(u) || (ai ? this.choose(u) : this.nearest(u)); u.rt = .5; }
       const t = u.tgt; if (!t) continue;
       const dx = t.x - u.x, dz = t.z - u.z, d = Math.sqrt(dx * dx + dz * dz) || .001;
-      const reach = s.range + s.r + t.s.r;
+      const reach = (s.mel ? s.range : s.range * this.mR) + s.r + t.s.r;
       u.fx = dx / d; u.fz = dz / d;
       if (d <= reach) {
+        u.dry = 0; u.still = 0;
         if (u.cd <= 0) {
+          this.contact = true;
           u.cd = s.as / (1 + this.sides[u.side].aAS); u.atk = .25;
           if (s.proj) this.projs.push({ x0: u.x, z0: u.z, src: u, tgt: t, t: 0, T: Math.max(.12, d / 24), y0: s.fly ? 2.4 : 1, big: s.splash ? 1 : 0 });
           else this.hit(u, t, 1, true);
+        } else if (ai && u.kb > 0 && s.back && t.s.mel && d < 2.6 + t.s.r && u.cd > .25) { // atirador dá um passo atrás, com tempo limitado
+          u.kb -= dt; const st = mv * .8 * dt; u.x -= u.fx * st; u.z -= u.fz * st;
         }
-      } else {
-        const st = Math.min(s.speed * dt, d - reach + .05);
-        u.x += u.fx * st; u.z += u.fz * st;
-      }
+      } else if (ai) this.march(u, t, d, reach, mv, dt);
+      else { const st = Math.min(mv * dt, d - reach + .05); u.x += u.fx * st; u.z += u.fz * st; }
     }
-    // separação: ninguém fica em cima de ninguém
-    const hx = this.plat.hx - .5, hz = this.plat.hz - .5;
-    for (let i = 0; i < us.length; i++) {
-      const a = us[i]; if (a.dead) continue;
-      for (let j = i + 1; j < us.length; j++) {
-        const b = us[j]; if (b.dead || (a.s.fly | 0) !== (b.s.fly | 0)) continue;
-        const rr = a.s.r + b.s.r; let dx = b.x - a.x; if (dx > rr || dx < -rr) continue;
-        let dz = b.z - a.z; if (dz > rr || dz < -rr) continue;
-        let d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
-        if (d2 < 1e-6) { dx = (i & 1) ? .01 : -.01; dz = .005; d2 = dx * dx + dz * dz; }
-        const d = Math.sqrt(d2), ov = rr - d, wa = b.s.mass / (a.s.mass + b.s.mass);
-        a.x -= dx / d * ov * wa; a.z -= dz / d * ov * wa;
-        b.x += dx / d * ov * (1 - wa); b.z += dz / d * ov * (1 - wa);
-      }
-    }
-    for (const u of us) {
-      if (u.dead) continue;
-      if (u.x > hx) u.x = hx; else if (u.x < -hx) u.x = -hx;
-      if (u.z > hz) u.z = hz; else if (u.z < -hz) u.z = -hz;
-    }
+    this.separate();
     // projéteis
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const p = this.projs[i]; p.t += dt;
@@ -351,7 +491,9 @@ class Arena {
     const S0 = this.sides[0], S1 = this.sides[1];
     const a0 = S0.alive + S0.reserve.length, a1 = S1.alive + S1.reserve.length;
     if (this.peas) {
-      if (a0 === 0 || this.t >= BONUS_T) this.done = true;
+      const B = this.boss;
+      if (B) { const f = 1 - Math.max(0, B.hp) / B.max; this.kills[S0.pid] = Math.floor(BOSS.budget * (f + (B.dead ? BOSS.kill : 0)) + 1e-6); }
+      if (a0 === 0 || this.t >= BONUS_T || B && B.dead) this.done = true;
     } else if (a0 === 0 || a1 === 0) {
       this.done = true; this.winner = a0 > 0 ? 0 : (a1 > 0 ? 1 : -1);
     } else if (this.t >= (this.final ? 90 : MAX_T)) {
@@ -360,12 +502,138 @@ class Arena {
     }
     if (this.done) { this.projs.length = 0; this.codes.length = 0; }
   }
+  // separação: ninguém fica em cima de ninguém. born = antes da luta (não deixa ninguém passar do meio)
+  separate(born) {
+    const us = this.units, hx = this.plat.hx - .5, hz = this.plat.hz - .5, n = us.length;
+    for (let i = 0; i < n; i++) {
+      const a = us[i]; if (a.dead || a.s.nocol) continue; const ar = a.s.r, af = a.s.fly | 0;
+      for (let j = i + 1; j < n; j++) {
+        const b = us[j]; const rr = ar + b.s.r; let dx = b.x - a.x; if (dx > rr || dx < -rr) continue;
+        let dz = b.z - a.z; if (dz > rr || dz < -rr) continue;
+        if (b.dead || af !== (b.s.fly | 0) || b.s.nocol) continue;
+        let d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
+        if (d2 < 1e-6) { dx = (i & 1) ? .01 : -.01; dz = .005; d2 = dx * dx + dz * dz; }
+        const d = Math.sqrt(d2), ov = rr - d, wa = b.s.mass / (a.s.mass + b.s.mass);
+        a.x -= dx / d * ov * wa; a.z -= dz / d * ov * wa;
+        b.x += dx / d * ov * (1 - wa); b.z += dz / d * ov * (1 - wa);
+      }
+    }
+    for (const u of us) {
+      if (u.dead) continue;
+      if (u.x > hx) u.x = hx; else if (u.x < -hx) u.x = -hx;
+      if (u.z > hz) u.z = hz; else if (u.z < -hz) u.z = -hz;
+      if (born) { const g = this.sides[u.side].sign; if (u.x * g < 1) u.x = g; u.px = u.x; u.pz = u.z; }
+    }
+  }
+  // ---------- comportamento por função ----------
+  // quatro vezes por segundo: onde está a linha de frente e a retaguarda de cada lado
+  lines() {
+    for (const S of this.sides) { S.fn = S.fq = S.bn = S.bx = S.bz = 0; S.pace = 9; }
+    for (const u of this.units) {
+      if (u.dead) continue; const S = this.sides[u.side];
+      if (u.s.back) { S.bn++; S.bx += u.x; S.bz += u.z; }
+      else if (u.s.frontl && !u.gd) { S.fn++; S.fq -= S.sign * u.x; if (u.s.speed < S.pace) S.pace = u.s.speed; }
+    }
+    for (const S of this.sides) { if (S.bn) { S.bx /= S.bn; S.bz /= S.bn; } if (S.fn) S.fq /= S.fn; }
+  }
+  // escolhe o alvo: distância em metros, com descontos para o que a função prefere. É preferência, nunca regra absoluta
+  choose(u) {
+    const s = u.s, S = this.sides[u.side], role = s.role, us = this.units;
+    const lost = u.dry > AI.chase && u.dry < AI.chase + 4; if (u.dry > AI.chase + 4) u.dry = 0; // perseguição sem resultado: vai no mais próximo por um tempo
+    const hunt = !lost && (role === 'ass' ? AI.hunt.ass : s.mob && u.fk !== 1 && S.order !== 'prot' ? AI.hunt.cav : 0), slow = role === 'arq' ? 1.5 : 0;
+    const guard = S.bn > 0 && (s.def || role === 'inf') ? (S.order === 'prot' ? AI.gpref : AI.gform * (s.def ? 1 : .5)) : 0;
+    const rg = s.mel ? 0 : s.range * this.mR, clus = s.clus && !lost; let best = null, bv = 1e18, near = 1e18;
+    for (let i = 0; i < us.length; i++) {
+      const e = us[i]; if (e.dead || e.side === u.side) continue;
+      const dx = e.x - u.x, dz = e.z - u.z, d = Math.sqrt(dx * dx + dz * dz); if (d < near) near = d;
+      let v = d;
+      if (hunt && e.s.back) v -= hunt + (e.s.hp < 130 ? 1.5 : 0);
+      if (slow && d < rg && e.s.speed < 2.5) v -= slow;
+      if (rg && d > rg + 1) v += 2;
+      if (guard && d < 12) { const bx = e.x - S.bx, bz = e.z - S.bz; if (bx * bx + bz * bz < 49) v -= guard; }
+      if (e === u.tgt) v -= 1.2;
+      if (clus && d < rg + 2) { const r2 = s.splash[0] * s.splash[0]; let c = 0; for (let j = 0; j < us.length; j++) { const q = us[j]; if (q.dead || q.side === u.side) continue; const qx = q.x - e.x, qz = q.z - e.z; if (qx * qx + qz * qz < r2) c++; } v -= Math.min(12, c) * AI.clus; }
+      if (v < bv) { bv = v; best = e; }
+    }
+    if (near < 4) this.contact = true;
+    u.near = near; return best;
+  }
+  // curandeiro sem ninguém ferido por perto: procura um ferido mais longe
+  farWound(u) {
+    let best = null, bd = 400; for (const e of this.units) { if (e.dead || e.side !== u.side || e.hp > e.max * .75) continue; const dx = e.x - u.x, dz = e.z - u.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = e; } }
+    u.care = best;
+  }
+  go(u, x, z, st) { const dx = x - u.x, dz = z - u.z, d = Math.sqrt(dx * dx + dz * dz); if (d < .05) return false; if (st > d) st = d; u.x += dx / d * st; u.z += dz / d * st; u.fx = dx / d; u.fz = dz / d; return true; }
+  // movimento de quem ainda não alcança o alvo
+  march(u, t, d, reach, mv, dt) {
+    const s = u.s, S = this.sides[u.side], O = this.sides[1 - u.side], q = -S.sign * u.x, hz = this.plat.hz - 1.5;
+    const st = Math.min(mv * dt, d - reach + .05);
+    // cavalaria: abre para a lateral, corre pela borda e entra na retaguarda
+    if (u.fk) {
+      u.fkT += dt;
+      if (!O.bn || u.fkT > AI.flank || u.near < reach + .6 && u.fkT > .5) { u.fk = 0; u.rt = 0; }
+      else {
+        const ez = (u.z < 0 || u.z === 0 && u.id & 1) ? -hz : hz;
+        if (u.fk === 1) { if (Math.abs(u.z) > hz - 1.5) u.fk = 2; else return void this.go(u, u.x - S.sign * 2.5, ez, mv * dt); }
+        if ((u.x - O.bx) * S.sign < 2.5) { u.fk = 0; u.rt = 0; } else return void this.go(u, O.bx, ez, mv * dt);
+      }
+    }
+    // guarda: fica entre a retaguarda e o inimigo até alguém chegar perto
+    if (u.gd) {
+      if (!S.bn || !S.fn && this.t > 6 || this.t > AI.guard) u.gd = 0;
+      else if (u.near > 7) { const bx = t.x - S.bx, bz = t.z - S.bz; if (bx * bx + bz * bz > 81) { if (!this.go(u, S.bx - S.sign * 3.5, u.z * .5 + S.bz * .5, mv * dt)) { u.fx = -S.sign; u.fz = 0; } return; } }
+    }
+    // retaguarda: não passa da linha de frente
+    if (s.back && S.fn && u.free <= 0) {
+      const w = u.care && !u.care.dead ? u.care : null, gap = AI.gap[s.role] || 1, lim = S.fq - (S.order === 'agr' ? gap - 2 : gap);
+      if (w && s.role === 'cur') { const wx = w.x - u.x, wz = w.z - u.z; if (wx * wx + wz * wz > s.heal[2] * s.heal[2] * .8) return void this.go(u, w.x, w.z, mv * dt); u.care = null; }
+      if (q > lim) { u.still += dt; if (u.still > AI.idle) { u.still = 0; u.free = 2.5; } return; }
+    }
+    // manter formação: até o primeiro contato todo mundo anda no passo da linha de frente
+    let k = 1; if (!this.contact && S.order === 'form' && S.fn) { if (mv > S.pace * this.mS) k = S.pace * this.mS / mv; if (s.frontl && q > S.fq + 3) k *= .6; }
+    u.x += u.fx * st * k; u.z += u.fz * st * k;
+  }
+  // ---------- magias futuras ----------
+  castSpell(si, id, x, z) {
+    const D = SPELLS[id], S = this.sides[si]; if (!D || !S || this.done || (S.sp[id] || 0) >= D.max) return false;
+    S.sp[id] = (S.sp[id] || 0) + 1;
+    const [cx, cz] = D.target === 'area' ? snapArea(D.area, x, z, this.plat) : [0, 0], half = D.area * SQ / 2;
+    this.ev.push({ k: 'magic', id, x: cx, z: cz, half, pid: S.pid, side: si });
+    if (D.start) D.start(this, si, cx, cz);
+    if (D.dur > 0) this.spells.push({ D, si, x: cx, z: cz, half, t: D.dur });
+    return true;
+  }
+  spellStep(dt) {
+    for (let i = 0; i < this.spells.length; i++) { const f = this.spells[i]; f.t -= dt; if (f.D.tick) f.D.tick(this, f, dt); if (f.t <= 0) { this.spells.splice(i--, 1); if (f.D.end) f.D.end(this, f); } }
+  }
+  // Gata Pretinha: inimigos perto dela largam o alvo e vão nela
+  taunter(u) {
+    if (!this.pets) return null;
+    for (const e of this.units) if (!e.dead && e.side !== u.side && e.s.taunt) { const dx = e.x - u.x, dz = e.z - u.z; if (dx * dx + dz * dz <= e.s.taunt * e.s.taunt) return e; }
+    return null;
+  }
+  // bicho do Petlove some quando acaba o tempo (não conta abate para ninguém)
+  expire(u) { u.dead = true; this.ndead++; this.sides[u.side].alive--; this.ev.push({ k: 'die', x: u.x, z: u.z, sz: .4, pet: 1 }); }
+  petlove(si) {
+    const S = this.sides[si]; if (!S || this.done) return;
+    const pool = PETS.slice(), pick = []; this.pets = 1;
+    for (let i = 0; i < PET_N; i++) pick.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0]);
+    let ax = S.sign * (this.plat.hx * .5), az = 0, n = 0;
+    for (const a of this.units) if (!a.dead && a.side === si && a.life === undefined) { if (!n) { ax = 0; az = 0; } ax += a.x; az += a.z; n++; }
+    if (n) { ax /= n; az /= n; }
+    for (const P of pick) {
+      if (!P.s) P.s = finish(Object.assign({ name: P.n, pet: P.k }, P.u), P.k);
+      const u = this.add({ s: P.s, value: 0 }, si, ax + (this.rng() * 2 - 1) * 2, az + (this.rng() * 2 - 1) * 2); u.life = PET_TIME;
+    }
+    this.ev.push({ k: 'spell', h: 'pet', x: ax, z: az, pid: S.pid, side: si, txt: 'Petlove! ' + pick.map(p => p.n).join(' + ') });
+  }
   // Robôs: miram onde há mais inimigos juntos.
-  autoCast(si) {
-    const es = this.units.filter(e => !e.dead && e.side !== si); if (!es.length) return;
+  autoCast(si) { const p = this.autoAim(si); if (p) this.cast(si, p[0], p[1]); }
+  autoAim(si) {
+    const es = this.units.filter(e => !e.dead && e.side !== si); if (!es.length) return null;
     let best = es[0], bn = -1;
     for (const a of es) { let n = 0; for (const b of es) { const dx = a.x - b.x, dz = a.z - b.z; if (dx * dx + dz * dz < 36) n++; } if (n > bn) { bn = n; best = a; } }
-    this.cast(si, best.x, best.z);
+    return [best.x, best.z];
   }
   inArea(si, cx, cz, half) { return this.units.filter(e => !e.dead && e.side !== si && Math.abs(e.x - cx) <= half && Math.abs(e.z - cz) <= half); }
   cast(si, x, z) {
@@ -415,11 +683,12 @@ class Arena {
     });
     for (let i = this.codes.length - 1; i >= 0; i--) {
       const c = this.codes[i]; c.t -= dt; if (c.t > 0) continue;
-      this.codes.splice(i, 1);
+      this.codes.splice(i, 1); this.ev.push({ k: 'code', x: c.x, z: c.z });
       for (const e of this.units) if (!e.dead && e.side !== c.side && Math.abs(e.x - c.qx) <= SQ / 2 && Math.abs(e.z - c.qz) <= SQ / 2) this.dmg(e, c.d, c.src);
     }
   }
   peasants(dt) {
+    if (this.boss) return;
     this.spawnT -= dt; if (this.spawnT > 0) return;
     this.wave++; this.spawnT = 2.5;
     const S = this.sides[1]; if (S.alive > 80) return;
@@ -427,7 +696,7 @@ class Arena {
     for (let i = 0; i < n; i++) {
       const roll = this.rng() * this.wave;
       const k = roll > 9 ? 2 : (roll > 4 ? 1 : 0);
-      const P = PEASANTS[k];
+      const H = HORDES[this.pve && this.pve.k], P = (H && H.list || PEASANTS)[k];
       if (!P.s) P.s = finish(Object.assign({ name: P.n }, P.u));
       this.add({ s: P.s, value: P.v }, 1, this.plat.hx - 1 - this.rng() * 3, (this.rng() * 2 - 1) * (this.plat.hz - 1));
     }
@@ -445,7 +714,7 @@ class Battle {
   step(dt) {
     if (this.done) return;
     this.tick++;
-    for (let i = this.pending.length - 1; i >= 0; i--) { const c = this.pending[i]; if (c.tick <= this.tick) { this.pending.splice(i, 1); const A = this.arenas[c.a]; if (A) A.cast(c.side, c.x, c.z); } }
+    for (let i = this.pending.length - 1; i >= 0; i--) { const c = this.pending[i]; if (c.tick <= this.tick) { this.pending.splice(i, 1); const A = this.arenas[c.a]; if (A) { if (c.pet) A.petlove(c.side); else if (c.spell) A.castSpell(c.side, c.spell, c.x, c.z); else A.cast(c.side, c.x, c.z); } } }
     this.t += dt; let all = true;
     for (const a of this.arenas) { a.step(dt); if (!a.done) all = false; }
     this.done = all;
@@ -453,8 +722,10 @@ class Battle {
 }
 
 // ---------------- Partida (só roda no anfitrião) ----------------
+const flo = v => Math.floor(v + 1e-6); // arredonda para baixo sem tropeçar em 29.999999
+function median(a) { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : 0; }
 function armyPts(p) { const f = FACTIONS[p.faction]; let v = 0; if (!f) return 0; for (const sq of f.squads) v += (p.squads[sq.k] || 0) * sq.cost; return v; }
-function desc(p) { return { pid: p.pid, faction: p.faction, hero: p.hero, squads: Object.assign({}, p.squads), cells: Object.assign({}, p.cells), upg: p.upg.slice(), champs: Object.assign({}, p.champs) }; }
+function desc(p) { return { pid: p.pid, faction: p.faction, hero: p.hero, squads: Object.assign({}, p.squads), cells: Object.assign({}, p.cells), upg: p.upg.slice(), champs: Object.assign({}, p.champs), order: p.order, obj: p.obj && !p.objRes ? p.obj : '', merc: p.merc || '' }; }
 // Primeiro quadrado livre que combina com a tropa: corpo a corpo na frente, distância no meio, cerco atrás.
 function autoCell(p, sq) {
   const pref = sq.u.range < 2 ? 0 : (sq.u.range >= 12 ? 6 : 3), order = [];
@@ -463,201 +734,351 @@ function autoCell(p, sq) {
   for (const col of order) for (const row of rows) { const c = row * GRID.cols + col; if (p.cells[c] === undefined) return c; }
   return -1;
 }
+const sellValue = sq => flo(sq.cost * ECON.sell);
+// O que um exército tem de mais: usado pelos robôs para escolher tropas e ordem. Vale 0 a 1 em cada item
+function armyShape(faction, squads) {
+  const f = FACTIONS[faction], o = { horde: 0, back: 0, big: 0, mob: 0 }; let tot = 0; if (!f) return o;
+  for (const q of f.squads) {
+    const v = (squads[q.k] || 0) * q.cost; if (!v) continue; tot += v; const R = ROLES[q.k];
+    if (q.count >= 5 && q.u.hp < 160) o.horde += v; if (q.u.hp >= 900) o.big += v;
+    if (R[0] === 'cav' || R[0] === 'ass') o.mob += v; else if (q.u.range >= 2) o.back += v;
+  }
+  if (tot) for (const k in o) o[k] /= tot; return o;
+}
+// quanto uma tropa combina contra o que o próximo rival mostrou na última luta (1 = neutro)
+function fit(q, foe) {
+  if (!foe) return 1; const u = q.u, R = ROLES[q.k]; let m = 1;
+  if (u.splash || u.bounce) m += .6 * foe.horde;
+  if (R[0] === 'cav' || R[0] === 'ass') m += .5 * foe.back;
+  if (R[0] === 'inf' || R.includes('tan')) m += .4 * foe.mob;
+  if (u.range >= 7 && !u.heal) m += .5 * foe.big;
+  return m;
+}
 
 class Game {
   constructor(opts) {
     this.emit = opts.emit || (() => {});
     this.rand = opts.rand || Math.random;
-    this.slots = Array(8).fill(null);
-    this.phase = 'lobby'; this.step = -1; this.deadline = 0; this.speed = opts.speed || 1; this.donation = opts.donation !== false;
-    this.mu = []; this.battle = null; this.champion = -1; this.dirty = true; this.lastEmit = 0; this.br = null;
+    this.opts = Object.assign({}, OPTS, opts.opts); if (opts.donation !== undefined) this.opts.donation = !!opts.donation;
+    this.slots = Array(8).fill(null); this.speed = opts.speed || 1; this.now = 0; this.lastEmit = 0; this.reset();
+  }
+  reset() {
+    this.phase = 'lobby'; this.step = -1; this.deadline = 0; this.mu = []; this.battle = null; this.champion = -1; this.dirty = true;
+    this.br = null; this.h2h = {}; this.mods = {}; this.pves = {}; this.casts = []; this.eco = [];
   }
   newPlayer(pid, name, faction, bot) {
-    return { pid, name: String(name || PCN[pid]).slice(0, 16), color: PCOL[pid], faction: faction || 'rand', bot: !!bot, gold: 0, blood: 0, bloodTotal: 0,
-      squads: {}, cells: {}, hero: 'rand', upg: [], champs: {}, gain: 0, kills: 0, elim: false, place: 0, ready: false, hist: [], wins: 0 };
+    return { pid, name: String(name || PCN[pid]).slice(0, 16), color: PCOL[pid], faction: faction || 'rand', bot: !!bot, gold: 0, blood: 0, bloodTotal: 0, pvp: 0, pts: 0, tie: 0,
+      squads: {}, cells: {}, hero: 'rand', upg: [], champs: {}, gain: 0, kills: 0, comp: 0, eco: null, elim: false, out: false, place: 0, ready: false, hist: [], wins: 0,
+      order: 'form', obj: '', objRes: '', merc: '', mercDone: false, seen: null, tok: '', away: false, gone: false, emT: -1e9 };
   }
-  addHuman(name, faction) {
+  addHuman(name, faction, tok) {
     if (this.phase !== 'lobby') return -1;
     const pid = this.slots.indexOf(null); if (pid < 0) return -1;
-    this.slots[pid] = this.newPlayer(pid, name, faction, false); this.dirty = true; return pid;
+    this.slots[pid] = this.newPlayer(pid, name, faction, false); this.slots[pid].tok = tok ? String(tok).slice(0, 64) : ''; this.dirty = true; return pid;
   }
   leave(pid) {
-    const p = this.slots[pid]; if (!p) return;
+    const p = this.slots[pid]; if (!p || p.away || p.gone) return;
     if (this.phase === 'lobby') this.slots[pid] = null;
-    else { p.bot = true; p.name = p.name + ' (bot)'; this.log([{ p: pid }, ' saiu; um bot assumiu o exército.']); this.botThink(p); }
+    else if (p.elim || this.phase === 'end') { p.gone = true; this.log([{ p: pid }, ' saiu da sala. O resultado dele fica guardado.']); }
+    else {
+      p.bot = p.away = true; p.nm0 = p.name; p.name = p.name + ' (bot)';
+      this.log([{ p: pid }, ' caiu; um bot cuida do exército até ele voltar.']); if (this.phase === 'prep') this.botThink(p);
+    }
     this.dirty = true;
+  }
+  // Volta de quem caiu: só com a chave criada quando entrou na sala. Devolve a vaga ou -1
+  rejoin(tok) {
+    if (!tok || this.phase === 'lobby') return -1;
+    const p = this.slots.find(q => q && q.tok && q.tok === String(tok)); if (!p) return -1;
+    if (p.away) { p.bot = p.away = false; p.name = p.nm0; if (this.phase === 'prep') p.ready = false; }
+    p.gone = false; this.log([{ p: p.pid }, ' voltou para a partida.']); this.dirty = true; return p.pid;
+  }
+  // o que um cliente precisa para montar a luta em andamento: receita, poderes já usados e até onde andou
+  syncPack() { return this.battle && this.phase === 'battle' ? { t: 'sync', spec: this.battle.spec, casts: this.casts.slice(), tick: this.battle.tick } : null; }
+  // Revanche: mesma sala, mesmas pessoas e opções, tudo o mais do zero
+  rematch() {
+    const old = this.slots; this.reset();
+    this.slots = old.map(p => { if (!p || p.gone || p.away || p.bot) return null; const n = this.newPlayer(p.pid, p.name, p.pf || p.faction, false); n.hero = p.ph || p.hero; n.tok = p.tok; return n; });
   }
   get players() { return this.slots.filter(Boolean); }
   log(m) { this.emit({ t: 'log', m }); }
   start(now) {
     const keys = Object.keys(FACTIONS);
     for (let i = 0; i < 8; i++) if (!this.slots[i]) this.slots[i] = this.newPlayer(i, 'Bot ' + BOTN[i], 'rand', true);
-    for (const p of this.slots) if (!FACTIONS[p.faction]) p.faction = keys[Math.floor(this.rand() * keys.length)];
+    for (const p of this.slots) { p.pf = p.faction; if (!FACTIONS[p.faction]) p.faction = keys[Math.floor(this.rand() * keys.length)]; }
     const hk = Object.keys(HEROES);
-    for (const p of this.slots) if (!HEROES[p.hero]) p.hero = hk[Math.floor(this.rand() * hk.length)];
-    this.log(['O Torneio Carmesim começou! Nas 7 rodadas você ganha ', { c: 'Sangue' }, '. Gaste no fim com campeões para o torneio final.']);
+    for (const p of this.slots) { p.ph = p.hero; if (!HEROES[p.hero]) p.hero = hk[Math.floor(this.rand() * hk.length)]; }
+    // sorteios da partida, todos decididos agora: desempate absoluto, modificadores e eventos bônus
+    const x = this.xr = mulberry(Math.floor(this.rand() * 2147483647)), draw = a => a.splice(Math.floor(x() * a.length), 1)[0];
+    const T = [0, 1, 2, 3, 4, 5, 6, 7]; for (const p of this.slots) p.tie = draw(T);
+    const M = Object.keys(MODS); for (const r of MOD_ROUNDS) { const k = draw(M); this.mods[r] = this.opts.mods ? k : 'trad'; }
+    const k1 = draw(PVE.bonus1.slice()), k2 = draw(PVE.bonus2.filter(k => k !== k1)), b = Math.floor(x() * BOSS.list.length);
+    this.pves = this.opts.pve ? { 1: { k: k1 }, 2: { k: k2, b } } : { 1: { k: 'campo' }, 2: { k: 'campo' } };
+    this.log(['O Torneio Carmesim começou! Vitórias valem ', { c: 'pontos' }, ' para a chave final; ', { c: 'Sangue' }, ' compra melhorias e campeões.']);
     this.nextStep(now);
   }
   roundRobin(r) {
     const a = []; for (let i = 0; i < 7; i++) a.push((i + r) % 7);
     return [[7, a[0]], [a[1], a[6]], [a[2], a[5]], [a[3], a[4]]];
   }
+  modOf(step) { const s = SCHEDULE[step]; return s && s.t === 'vs' && this.mods[s.r] || 'trad'; }
+  pveOf(step) { const s = SCHEDULE[step]; return s && s.t === 'bonus' ? this.pves[s.r] : null; }
+  objOpen() { const s = SCHEDULE[this.step]; return this.opts.obj && !!s && s.t === 'vs' && s.r === OBJ.round; }
+  merchOpen() { const s = SCHEDULE[this.step]; return this.opts.merch && !!s && s.t === 'vs' && s.r === MERCH.round; }
+  // Classificação: pontos; Sangue bruto das rodadas; confronto direto (só entre dois); sorteio do início
+  ranking() {
+    const a = this.slots.slice().sort((p, q) => q.pts - p.pts || q.pvp - p.pvp || p.tie - q.tie);
+    for (let i = 0; i < a.length; i++) {
+      let j = i; while (j + 1 < a.length && a[j + 1].pts === a[i].pts && a[j + 1].pvp === a[i].pvp) j++;
+      if (j === i + 1) { const w = this.h2h[Math.min(a[i].pid, a[j].pid) + '-' + Math.max(a[i].pid, a[j].pid)]; if (w === a[j].pid) { const t = a[i]; a[i] = a[j]; a[j] = t; } }
+      i = j;
+    }
+    return a.map(p => p.pid);
+  }
   nextStep(now) {
-    this.step++; this.battle = null;
+    this.step++; this.battle = null; this.casts = [];
     if (this.step >= SCHEDULE.length) return this.end(now);
     const s = SCHEDULE[this.step];
-    for (const p of this.slots) { p.ready = false; p.hist = []; p.gain = 0; p.kills = 0; }
+    for (const p of this.slots) { p.ready = false; p.hist = []; p.gain = 0; p.kills = 0; p.comp = 0; p.eco = null; }
     if (s.t === 'vs') {
-      const g = GOLD[s.r - 1];
+      const g = GOLD[s.r - 1], M = MODS[this.modOf(this.step)];
       for (const p of this.slots) p.gold += g;
       this.mu = this.roundRobin(s.r - 1).map((pr, i) => ({ plat: i * 2, p: pr }));
       this.log(['Prepare-se para a ', { c: stepLabel(s) }, '. Você recebeu ' + g + ' de ouro.']);
+      if (this.opts.mods && MOD_ROUNDS.includes(s.r)) this.log(['Modificador desta rodada, igual para todos: ', { c: M.n }, '. ' + M.d]);
+      if (this.objOpen()) this.log([{ c: 'Objetivo secundário:' }, ' escolha 1 na loja, se quiser. Só nesta rodada.']);
+      if (this.merchOpen()) this.log([{ c: 'O Mercador errante chegou!' }, ' Uma compra por jogador, só nesta preparação.']);
     } else if (s.t === 'bonus') {
-      this.mu = this.slots.map((p, i) => ({ plat: i, p: [i] }));
-      this.log([{ c: 'Rodada bônus!' }, ' Seu exército enfrenta ondas de camponeses por 40s. Cada abate vale Sangue.']);
+      this.mu = this.slots.map((p, i) => ({ plat: i, p: [i] })); const E = pveInfo(this.pveOf(this.step));
+      this.log([{ c: E.n + '!' }, ' ' + E.d]);
     } else {
       if (s.r === 0) {
-        const order = this.slots.slice().sort((a, b) => b.bloodTotal - a.bloodTotal || a.pid - b.pid).map(p => p.pid);
-        this.br = { seeds: order, rounds: [[[order[0], order[7]], [order[3], order[4]], [order[1], order[6]], [order[2], order[5]]]] };
-        this.log([{ c: 'Torneio final!' }, ' Gaste seu Sangue em campeões. Chaveamento pela pontuação: 1º contra 8º, 2º contra 7º...']);
+        const o = this.ranking();
+        this.br = { seeds: o, rounds: [[[o[0], o[7]], [o[3], o[4]], [o[1], o[6]], [o[2], o[5]]]], cons: [] };
+        this.log([{ c: 'Torneio final!' }, ' Gaste seu Sangue em campeões. Chave pela classificação: 1º contra 8º, 2º contra 7º, 3º contra 6º, 4º contra 5º.']);
       }
-      const pairs = this.br.rounds[s.r];
-      const plats = s.r === 0 ? [0, 2, 4, 6] : (s.r === 1 ? [2, 6] : [8]);
-      this.mu = pairs.map((pr, i) => ({ plat: plats[i], p: pr }));
-      if (s.r > 0) this.log(['Prepare-se: ', { c: FINAL_N[s.r] }, '!']);
+      const M = this.br.rounds[s.r], K = this.br.cons[s.r - 1] || [];
+      if (s.r === 0) this.mu = M.map((pr, i) => ({ plat: [0, 2, 4, 6][i], p: pr, k: 'q', lab: 'Quartas' }));
+      else if (s.r === 1) this.mu = M.map((pr, i) => ({ plat: [2, 6][i], p: pr, k: 's', lab: 'Semifinal' })).concat(K.map((pr, i) => ({ plat: [0, 4][i], p: pr, k: 'c', lab: 'Consolação' })));
+      else this.mu = M.map(pr => ({ plat: 8, p: pr, k: 'f', lab: 'Grande final' })).concat(K.map((pr, i) => ({ plat: [2, 4, 6][i], p: pr, k: 't' + (3 + i * 2), lab: (3 + i * 2) + 'º lugar' })));
+      if (s.r > 0) this.log(['Prepare-se: ', { c: FINAL_N[s.r] }, '!' + (K.length ? ' Quem perdeu continua na disputa pelos outros lugares.' : '')]);
     }
     this.phase = 'prep';
     this.deadline = now + prepTime(this.step) * 1000 / Math.max(1, this.speed * .75) + 5000;
     for (const p of this.slots) if (p.bot && !p.elim) this.botThink(p);
     this.dirty = true;
   }
+  // ---------- gastos de Sangue ----------
+  // Todo gasto passa por aqui: só mexe no Sangue disponível, nunca no acumulado nem nos pontos
+  spend(p, v) { if (!(v >= 0) || p.blood < v) return false; p.blood -= v; this.dirty = true; return true; }
+  arenaOf(pid) { const B = this.battle; if (!B) return null; const a = B.arenas.findIndex(A => !A.done && A.sides.some(S => S.pid === pid)); return a < 0 ? null : { a, si: B.arenas[a].sides.findIndex(S => S.pid === pid) }; }
+  sendCast(c) { this.battle.queueCast(c); this.casts.push(c); this.emit({ t: 'cast', c }); }
+  usePet(p, tick) {
+    const B = this.battle; if (!B || p.hero !== 'igor' || p.petUsed || p.elim) return false;
+    const w = this.arenaOf(p.pid); if (!w || !this.spend(p, PET_COST)) return false;
+    p.petUsed = true; this.sendCast({ tick: Math.max(B.tick + 3, tick || 0), a: w.a, side: w.si, pet: 1 });
+    this.log([{ p: p.pid }, ' usou o ', { c: 'Petlove' }, ' (-' + PET_COST + ' de Sangue)!']);
+    return true;
+  }
+  useCast(p, x, z) {
+    const w = this.arenaOf(p.pid), B = this.battle; if (!w) return false;
+    if (B.arenas[w.a].sides[w.si].used || B.pending.some(c => c.a === w.a && c.side === w.si && !c.pet && !c.spell)) return false;
+    this.sendCast({ tick: B.tick + 3, a: w.a, side: w.si, x: +x || 0, z: +z || 0 }); return true;
+  }
+  // Magias futuras: o anfitrião confere condição, limite e Sangue antes de mandar para todos
+  useSpell(p, id, x, z) {
+    const D = Object.prototype.hasOwnProperty.call(SPELLS, id) ? SPELLS[id] : null, B = this.battle; if (!D || p.elim || this.phase !== D.when) return false;
+    if (D.heroes && !D.heroes.includes(p.hero) || D.can && !D.can(this, p)) return false;
+    const w = this.arenaOf(p.pid); if (!w) return false;
+    const n = (B.arenas[w.a].sides[w.si].sp[id] || 0) + B.pending.filter(c => c.spell === id && c.a === w.a && c.side === w.si).length;
+    if (n >= D.max || !this.spend(p, D.cost)) return false;
+    this.sendCast({ tick: B.tick + 3, a: w.a, side: w.si, spell: id, x: +x || 0, z: +z || 0 }); return true;
+  }
   finalOpen() { const s = SCHEDULE[this.step]; return !!s && s.t === 'final'; }
   apply(pid, a) {
     const p = this.slots[pid]; if (!p || !a || typeof a.type !== 'string') return;
+    if (a.type === 'emote') {
+      if (!this.opts.emotes || this.phase === 'lobby' || !Object.prototype.hasOwnProperty.call(EMOTES.list, a.k) || this.now - p.emT < EMOTES.cd * 1000) return;
+      p.emT = this.now; this.emit({ t: 'emote', pid, k: a.k }); return;
+    }
     if (this.phase === 'lobby') {
       if (a.type === 'faction' && (FACTIONS[a.f] || a.f === 'rand')) p.faction = a.f;
       if (a.type === 'hero' && (HEROES[a.h] || a.h === 'rand')) p.hero = a.h;
       if (a.type === 'name' && typeof a.n === 'string') p.name = a.n.slice(0, 16) || p.name;
       this.dirty = true; return;
     }
-    if (a.type === 'cast' && this.phase === 'battle' && this.battle) {
-      const B = this.battle;
-      B.arenas.forEach((A, ai) => A.sides.forEach((S, si) => {
-        if (S.pid !== pid || S.used || A.done || B.pending.some(c => c.a === ai && c.side === si)) return;
-        const c = { tick: B.tick + 3, a: ai, side: si, x: +a.x || 0, z: +a.z || 0 };
-        B.queueCast(c); this.emit({ t: 'cast', c });
-      }));
+    if (this.phase === 'battle') {
+      if (p.elim) return;
+      if (a.type === 'pet') this.usePet(p); else if (a.type === 'cast') this.useCast(p, a.x, a.z); else if (a.type === 'spell') this.useSpell(p, a.id, a.x, a.z);
       return;
     }
     if (this.phase !== 'prep' || p.elim) return;
-    const f = FACTIONS[p.faction];
+    const f = FACTIONS[p.faction], okCell = c => Number.isInteger(c) && c >= 0 && c < NCELLS;
     if (a.type === 'buy') {
       const sq = f.squads.find(q => q.k === a.k);
-      let c = Number.isInteger(a.c) && a.c >= 0 && a.c < NCELLS && p.cells[a.c] === undefined ? a.c : -1;
+      let c = okCell(a.c) && p.cells[a.c] === undefined ? a.c : -1;
       if (sq && c < 0) c = autoCell(p, sq);
-      if (sq && c >= 0 && p.gold >= sq.cost) { p.gold -= sq.cost; p.squads[sq.k] = (p.squads[sq.k] || 0) + 1; p.cells[c] = sq.k; p.hist.push(['buy', sq.k, sq.cost, c]); }
+      if (sq && c >= 0 && p.gold >= sq.cost) this.buySquad(p, sq, c);
+    } else if (a.type === 'sell') {
+      this.sellSquad(p, a.c);
     } else if (a.type === 'move') {
-      const fr = a.from, to = a.to;
-      if (Number.isInteger(fr) && Number.isInteger(to) && fr >= 0 && to >= 0 && fr < NCELLS && to < NCELLS && p.cells[fr] !== undefined && fr !== to) {
-        const tmp = p.cells[to]; p.cells[to] = p.cells[fr]; if (tmp === undefined) delete p.cells[fr]; else p.cells[fr] = tmp;
-        for (const h of p.hist) if (h[0] === 'buy' || h[0] === 'champ') { if (h[3] === fr) h[3] = to; else if (h[3] === to) h[3] = fr; }
-      }
+      if (okCell(a.from) && okCell(a.to) && p.cells[a.from] !== undefined && a.from !== a.to) { this.swap(p, a.from, a.to); p.hist.push(['move', a.from, a.to]); }
+    } else if (a.type === 'order') {
+      if (Object.prototype.hasOwnProperty.call(ORDERS, a.k)) p.order = a.k;
+    } else if (a.type === 'obj') {
+      if (this.objOpen() && (a.k === '' || Object.prototype.hasOwnProperty.call(OBJ.list, a.k))) p.obj = a.k;
+    } else if (a.type === 'merc') {
+      this.buyMerc(p, a.k);
     } else if (a.type === 'upg') {
       const u = f.upg.find(q => q.k === a.k);
-      if (u && p.upg.indexOf(u.k) < 0 && p.blood >= u.cost) { p.blood -= u.cost; p.upg.push(u.k); p.hist.push(['upg', u.k, u.cost]); }
+      if (u && p.upg.indexOf(u.k) < 0 && this.spend(p, u.cost)) { p.upg.push(u.k); p.hist.push(['upg', u.k, u.cost]); }
     } else if (a.type === 'champ') {
       const ch = CHAMP[a.k];
-      let c = Number.isInteger(a.c) && a.c >= 0 && a.c < NCELLS && p.cells[a.c] === undefined ? a.c : -1;
+      let c = okCell(a.c) && p.cells[a.c] === undefined ? a.c : -1;
       if (ch && c < 0) c = autoCell(p, ch);
-      if (ch && (!ch.fac || ch.fac === p.faction) && c >= 0 && this.finalOpen() && p.blood >= ch.cost) { p.blood -= ch.cost; p.champs[ch.k] = (p.champs[ch.k] || 0) + 1; p.cells[c] = 'c:' + ch.k; p.hist.push(['champ', ch.k, ch.cost, c]); }
-    } else if (a.type === 'undo') {
-      const h = p.hist.pop();
-      if (h) {
-        if (h[0] === 'buy') { p.gold += h[2]; p.squads[h[1]]--; if (!p.squads[h[1]]) delete p.squads[h[1]]; if (p.cells[h[3]] === h[1]) delete p.cells[h[3]]; else { const c = Object.keys(p.cells).find(k => p.cells[k] === h[1]); if (c !== undefined) delete p.cells[c]; } }
-        if (h[0] === 'upg') { p.blood += h[2]; p.upg.splice(p.upg.indexOf(h[1]), 1); }
-        if (h[0] === 'champ') { p.blood += h[2]; p.champs[h[1]]--; if (!p.champs[h[1]]) delete p.champs[h[1]]; const v = 'c:' + h[1]; if (p.cells[h[3]] === v) delete p.cells[h[3]]; else { const c = Object.keys(p.cells).find(k => p.cells[k] === v); if (c !== undefined) delete p.cells[c]; } }
-      }
-    } else if (a.type === 'ready') p.ready = !p.ready;
+      if (ch && (!ch.fac || ch.fac === p.faction) && c >= 0 && this.finalOpen() && this.spend(p, ch.cost)) { p.champs[ch.k] = (p.champs[ch.k] || 0) + 1; p.cells[c] = 'c:' + ch.k; p.hist.push(['champ', ch.k, ch.cost, c]); }
+    } else if (a.type === 'undo') this.undo(p);
+    else if (a.type === 'ready') p.ready = !p.ready;
     this.dirty = true;
   }
+  buySquad(p, sq, c) { p.gold -= sq.cost; p.squads[sq.k] = (p.squads[sq.k] || 0) + 1; p.cells[c] = sq.k; p.hist.push(['buy', sq.k, sq.cost, c]); }
+  sellSquad(p, c) {
+    if (!Number.isInteger(c) || c < 0 || c >= NCELLS || this.phase !== 'prep') return false;
+    const k = p.cells[c], sq = FACTIONS[p.faction].squads.find(q => q.k === k); if (!sq || !(p.squads[k] > 0)) return false; // campeões ('c:...') não entram aqui
+    const v = sellValue(sq); p.gold += v; if (!--p.squads[k]) delete p.squads[k]; delete p.cells[c]; p.hist.push(['sell', k, v, c]); this.dirty = true; return true;
+  }
+  buyMerc(p, k) {
+    const O = Object.prototype.hasOwnProperty.call(MERCH.offers, k) ? MERCH.offers[k] : null; if (!O || !this.merchOpen() || p.merc || p.gold < O.cost) return false;
+    p.gold -= O.cost; p.merc = k; p.hist.push(['merc', k, O.cost]); return true;
+  }
+  swap(p, a, b) { const t = p.cells[b]; p.cells[b] = p.cells[a]; if (t === undefined) delete p.cells[a]; else p.cells[a] = t; }
+  // Desfaz sempre a última operação da preparação. Como a ordem é respeitada, o quadrado e o Ouro estão como ficaram logo depois dela
+  undo(p) {
+    const h = p.hist.pop(); if (!h) return; const [t, k, v, c] = h;
+    if (t === 'buy') { p.gold += v; if (!--p.squads[k]) delete p.squads[k]; delete p.cells[c]; }
+    else if (t === 'sell') { p.gold -= v; p.squads[k] = (p.squads[k] || 0) + 1; p.cells[c] = k; }
+    else if (t === 'move') this.swap(p, v, k);
+    else if (t === 'upg') { p.blood += v; p.upg.splice(p.upg.indexOf(k), 1); }
+    else if (t === 'champ') { p.blood += v; if (!--p.champs[k]) delete p.champs[k]; delete p.cells[c]; }
+    else if (t === 'merc') { p.gold += v; p.merc = ''; }
+  }
+  // o que o próximo rival mostrou na última luta (todo mundo pode assistir às outras arenas)
+  foeOf(p) { const m = this.mu.find(q => q.p.length === 2 && q.p.includes(p.pid)); const o = m && this.slots[m.p[0] === p.pid ? m.p[1] : m.p[0]]; return o && o.seen ? armyShape(o.faction, o.seen) : null; }
   botThink(p) {
-    const f = FACTIONS[p.faction], R = this.rand, fin = this.finalOpen();
+    const f = FACTIONS[p.faction], R = this.rand, fin = this.finalOpen(), foe = this.foeOf(p), s = SCHEDULE[this.step];
     for (const u of f.upg.slice().sort(() => R() - .5)) {
       if (p.upg.indexOf(u.k) >= 0) continue;
-      if (p.blood >= u.cost + (fin ? 0 : 400) && R() < .55) { p.blood -= u.cost; p.upg.push(u.k); }
+      if (p.blood >= u.cost + (fin ? 0 : ECON.botKeep) && R() < .55 && this.spend(p, u.cost)) { p.upg.push(u.k); p.hist.push(['upg', u.k, u.cost]); }
     }
     if (fin) {
       for (let g = 0; g < 30; g++) {
         const aff = champsFor(p.faction).filter(c => c.cost <= p.blood); if (!aff.length) break;
         let tot = 0; for (const x of aff) tot += x.cost; let r = R() * tot, c = aff[aff.length - 1]; for (const x of aff) { r -= x.cost; if (r <= 0) { c = x; break; } }
-        const cell = autoCell(p, c); if (cell < 0) break;
-        p.blood -= c.cost; p.champs[c.k] = (p.champs[c.k] || 0) + 1; p.cells[cell] = 'c:' + c.k;
+        const cell = autoCell(p, c); if (cell < 0 || !this.spend(p, c.cost)) break;
+        p.champs[c.k] = (p.champs[c.k] || 0) + 1; p.cells[cell] = 'c:' + c.k; p.hist.push(['champ', c.k, c.cost, cell]);
+      }
+    }
+    // troca no máximo 1 batalhão por preparação, e só quando o ganho contra o próximo rival paga os 25% perdidos
+    let sold = '';
+    if (s.t === 'vs' && s.r >= 4 && foe) {
+      let w = null, b = null; for (const q of f.squads) { const v = fit(q, foe); if (p.squads[q.k] > 1 && (!w || v < fit(w, foe))) w = q; if (!b || v > fit(b, foe)) b = q; }
+      if (w && b && w !== b && fit(b, foe) * ECON.sell > fit(w, foe) * 1.02 && p.gold + sellValue(w) >= b.cost) {
+        const c = Object.keys(p.cells).map(Number).find(c => p.cells[c] === w.k);
+        if (c !== undefined && this.sellSquad(p, c)) { sold = w.k; const n = autoCell(p, b); if (n >= 0) this.buySquad(p, b, n); }
       }
     }
     for (let g = 0; g < 60; g++) {
-      const aff = f.squads.filter(q => q.cost <= p.gold); if (!aff.length) break;
+      const aff = f.squads.filter(q => q.cost <= p.gold && q.k !== sold); if (!aff.length) break;
       let best = null, bw = -1;
-      for (const q of aff) { const w = R() * 3 / (1 + (p.squads[q.k] || 0) * q.cost / 100); if (w > bw) { bw = w; best = q; } }
+      for (const q of aff) { const w = R() * 3 / (1 + (p.squads[q.k] || 0) * q.cost / 100) * fit(q, foe); if (w > bw) { bw = w; best = q; } }
       const c = autoCell(p, best); if (c < 0) break;
-      p.gold -= best.cost; p.squads[best.k] = (p.squads[best.k] || 0) + 1; p.cells[c] = best.k;
+      this.buySquad(p, best, c);
     }
+    const me = armyShape(p.faction, p.squads);
+    p.order = !fin && foe && foe.mob > .4 && me.back > .25 ? 'prot' : me.mob > .3 && (!foe || foe.back > .3) ? 'agr' : 'form';
+    if (this.objOpen() && !p.obj) { const r = R(), up = this.ranking().indexOf(p.pid) < 4; p.obj = up ? (r < .7 ? 'resist' : 'decis') : (r < .6 ? 'ultima' : 'decis'); }
+    if (this.merchOpen() && R() < .5) this.buyMerc(p, Object.keys(MERCH.offers)[Math.floor(R() * 3)]);
     p.ready = true;
   }
   startBattle(now) {
     const s = SCHEDULE[this.step];
     const dd = pid => Object.assign(desc(this.slots[pid]), { auto: this.slots[pid].bot });
-    const arenas = this.mu.map(m => ({ plat: m.plat, peasants: s.t === 'bonus', final: s.t === 'final', late: this.step > 5, sides: s.t === 'bonus' ? [dd(m.p[0]), null] : m.p.map(dd) }));
+    const mod = this.modOf(this.step), pve = this.pveOf(this.step);
+    const arenas = this.mu.map(m => ({ plat: m.plat, peasants: s.t === 'bonus', pve, mod, final: s.t === 'final', late: this.step > 5, sides: s.t === 'bonus' ? [dd(m.p[0]), null] : m.p.map(dd) }));
     const spec = { seed: Math.floor(this.rand() * 2147483647), kind: s.t, speed: this.speed, arenas };
-    this.battle = new Battle(spec); this.bLast = now; this.bAcc = 0;
+    for (const p of this.slots) p.seen = Object.assign({}, p.squads);
+    this.battle = new Battle(spec); this.bLast = now; this.bAcc = 0; this.casts = [];
     this.phase = 'battle'; this.dirty = true;
     this.emit({ t: 'battle', spec });
     this.log([{ c: 'LUTEM!' }]);
+    // robôs com o I.G.O.R soltam o Petlove uma vez, de preferência numa luta importante
+    for (const p of this.slots) if (p.bot && p.hero === 'igor' && !p.petUsed && !p.elim && p.blood >= PET_COST + 100 && (s.t === 'final' || (s.t === 'vs' && this.rand() < .25))) this.usePet(p, 40 + Math.floor(this.rand() * 160));
+  }
+  // bônus do vencedor pelas tropas compradas que terminaram vivas e em campo
+  survBonus(a, si, army) { return flo(Math.min(a.survivors(si) * ECON.surv.rate, army * ECON.surv.cap)); }
+  compensate() {
+    const C = ECON.comp, lim = median(this.slots.map(p => p.bloodTotal)) * C.elig, top = median(this.slots.map(p => p.gain)) * C.cap;
+    const v = this.slots.map(p => Math.max(0, flo(Math.min((lim - p.bloodTotal) * C.rate, top))));
+    this.slots.forEach((p, i) => { p.comp = v[i]; p.blood += v[i]; p.bloodTotal += v[i]; });
+  }
+  objResult(p, a, si) {
+    if (!p.obj || p.objRes) return; const S = a.sides[si], O = a.sides[1 - si], D = OBJ.list[p.obj], won = a.winner === si; let ok = false;
+    if (p.obj === 'resist') ok = won && S.own0 > 0 && a.survivors(si) >= S.own0 * D.x;
+    else if (p.obj === 'ultima') ok = a.winner === 1 - si && O.own0 > 0 && O.lost >= O.own0 * D.x;
+    else if (p.obj === 'decis') ok = O.own0 > 0 && O.lost >= O.own0 * D.x && a.t <= a.furyT;
+    else if (p.obj === 'mestre') ok = won && O.own0 > 0 && !S.used;
+    p.objRes = ok ? 'ok' : 'nao'; const v = ok ? D.v : 0; p.blood += v; p.bloodTotal += v; if (p.eco) p.eco.obj = v;
+    this.log([{ p: p.pid }, ok ? ' cumpriu o objetivo ' : ' não cumpriu o objetivo ', { c: D.n }, ok ? ' (+' + v + ' de Sangue).' : '.']);
   }
   finishBattle(now) {
     const s = SCHEDULE[this.step], B = this.battle;
-    for (const a of B.arenas) for (const k in a.kills) this.slots[k].kills += Math.round(a.kills[k]);
+    for (const a of B.arenas) for (const k in a.kills) this.slots[k].kills += flo(a.kills[k]);
     const steal = kind => { for (const a of B.arenas) for (const st of a.steals) {
       if (st.kind !== kind) continue;
       const fr = this.slots[st.from], to = this.slots[st.to]; if (!fr || !to) continue;
-      const amt = Math.min(fr[kind], kind === 'gold' ? Math.max(15, Math.round(fr.gold * .1)) : Math.min(150, Math.max(30, Math.round(fr.blood * .03)))); if (amt <= 0) continue;
+      // o adversário sempre perde: se não tiver o bastante, fica devendo e desconta da próxima renda
+      const amt = st.amt ? st.amt : kind === 'gold' ? Math.max(15, Math.round(Math.max(0, fr.gold) * .1)) : Math.min(150, Math.max(30, Math.round(Math.max(0, fr.blood) * .03)));
       fr[st.kind] -= amt; to[st.kind] += amt;
-      if (st.kind === 'blood') { fr.bloodTotal -= amt; to.bloodTotal += amt; }
-      this.log([{ p: to.pid }, ' tirou a carta do roubo e levou ' + amt + (st.kind === 'gold' ? ' de ouro' : ' de Sangue') + ' de ', { p: fr.pid }, '!']);
+      if (st.kind === 'blood') { fr.bloodTotal -= amt; to.bloodTotal += amt; if (fr.eco) fr.eco.steal -= amt; if (to.eco) to.eco.steal += amt; }
+      this.log([{ p: to.pid }, (st.pet ? ' (Gato Siamês) roubou ' : ' tirou a carta do roubo e levou ') + amt + (st.kind === 'gold' ? ' de ouro' : ' de Sangue') + ' de ', { p: fr.pid }, fr[st.kind] < 0 ? ' (ficou devendo; desconta da próxima renda)!' : '!']);
     } };
     steal('gold');
     if (s.t === 'vs') {
       for (const a of B.arenas) {
-        const [p0, p1] = [this.slots[a.sides[0].pid], this.slots[a.sides[1].pid]];
-        for (const p of [p0, p1]) p.gain = armyPts(p) + p.kills;
+        const pr = a.sides.map(S => this.slots[S.pid]);
+        pr.forEach((p, i) => { const e = p.eco = { army: armyPts(p), kills: p.kills, fix: 0, surv: 0, comp: 0, obj: 0, steal: 0, pts: 0 }; if (a.winner === i) { e.fix = ECON.winBonus[s.r - 1] || 0; e.surv = this.survBonus(a, i, e.army); } p.gain = e.army + e.kills + e.fix + e.surv; });
+        const key = Math.min(pr[0].pid, pr[1].pid) + '-' + Math.max(pr[0].pid, pr[1].pid);
         if (a.winner >= 0) {
-          const w = a.winner ? p1 : p0, l = a.winner ? p0 : p1;
-          const bonus = Math.round(a.remaining(a.winner)) + (s.r <= 3 ? EARLY[s.r - 1] : 0);
-          w.gain += bonus; w.wins++;
-          this.log([{ p: w.pid }, ' venceu ', { p: l.pid }, ' e levou +' + bonus + ' de Sangue de bônus.']);
-        } else this.log([{ p: p0.pid }, ' e ', { p: p1.pid }, ' empataram.']);
+          const w = pr[a.winner], l = pr[1 - a.winner]; w.wins++; w.eco.pts = ECON.pts.win; l.eco.pts = ECON.pts.loss; this.h2h[key] = w.pid;
+          this.log([{ p: w.pid }, ' venceu ', { p: l.pid }, ': +' + ECON.pts.win + ' pontos e +' + (w.eco.fix + w.eco.surv) + ' de Sangue de bônus.']);
+        } else { this.h2h[key] = -1; pr.forEach(p => p.eco.pts = ECON.pts.draw); this.log([{ p: pr[0].pid }, ' e ', { p: pr[1].pid }, ' empataram: +' + ECON.pts.draw + ' ponto para cada.']); }
       }
-      for (const p of this.slots) { p.blood += p.gain; p.bloodTotal += p.gain; }
-      if (this.donation) {
-        const avg = this.slots.reduce((t, p) => t + p.bloodTotal, 0) / 8;
-        for (const p of this.slots) if (p.bloodTotal < avg * .88) { const d = Math.round((avg - p.bloodTotal) * .22); p.blood += d; p.bloodTotal += d; p.gain += d; }
-      }
+      for (const p of this.slots) { p.pts += p.eco.pts; p.pvp += p.gain; p.blood += p.gain; p.bloodTotal += p.gain; }
+      if (this.opts.donation) { this.compensate(); for (const p of this.slots) p.eco.comp = p.comp; }
+      B.arenas.forEach(a => a.sides.forEach((S, i) => this.objResult(this.slots[S.pid], a, i)));
     } else if (s.t === 'bonus') {
       let best = null;
       for (const p of this.slots) { p.gain = p.kills; p.blood += p.gain; p.bloodTotal += p.gain; if (!best || p.gain > best.gain) best = p; }
-      this.log(['Bônus encerrado. Maior massacre: ', { p: best.pid }, ' com +' + best.gain + ' de Sangue.']);
+      this.log([pveInfo(this.pveOf(this.step)).n + ': fim. Melhor resultado: ', { p: best.pid }, ' com +' + best.gain + ' de Sangue.']);
     } else {
-      const winners = [];
+      const W = [], L = [];
       B.arenas.forEach((a, i) => {
-        const pr = this.mu[i].p; let wi = a.winner;
+        const m = this.mu[i], pr = m.p; let wi = a.winner;
         if (wi < 0) wi = this.br.seeds.indexOf(pr[0]) < this.br.seeds.indexOf(pr[1]) ? 0 : 1;
-        const w = this.slots[pr[wi]], l = this.slots[pr[1 - wi]];
-        l.elim = true; l.place = s.r === 0 ? 5 : (s.r === 1 ? 3 : 2); winners.push(w.pid);
-        this.log([{ p: w.pid }, ' eliminou ', { p: l.pid }, '!']);
+        const w = this.slots[pr[wi]], l = this.slots[pr[1 - wi]]; m.w = w.pid; W.push(w.pid); L.push(l.pid);
+        if (m.k === 'q') { l.out = true; if (!this.opts.consol) { l.elim = true; l.place = 5; } }
+        else if (m.k === 's') { l.out = true; if (!this.opts.consol) { l.elim = true; l.place = 3; } }
+        else { const n = m.k === 'f' ? 1 : m.k === 'c' ? 0 : +m.k.slice(1); if (n) { w.place = n; l.place = n + 1; if (n > 1) w.elim = true; l.elim = l.out = true; } }
+        this.log([{ p: w.pid }, m.k === 'q' || m.k === 's' ? ' eliminou ' : ' venceu ', { p: l.pid }, m.k === 'q' || m.k === 's' ? ' da briga pelo título!' : ' (' + m.lab + ').']);
       });
-      if (s.r < 2) { const nx = []; for (let i = 0; i < winners.length; i += 2) nx.push([winners[i], winners[i + 1]]); this.br.rounds.push(nx); }
-      else { this.champion = winners[0]; this.slots[winners[0]].place = 1; }
+      const two = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; }, K = this.opts.consol;
+      if (s.r === 0) { this.br.rounds.push(two(W)); this.br.cons.push(K ? two(L) : []); }
+      else if (s.r === 1) { this.br.rounds.push([W.slice(0, 2)]); this.br.cons.push(K ? [L.slice(0, 2), W.slice(2, 4), L.slice(2, 4)] : []); }
+      else this.champion = W[0];
     }
     steal('blood');
+    if (s.t !== 'bonus') for (const p of this.slots) p.merc = '';
+    this.eco.push({ step: this.step, p: this.slots.map(p => ({ gain: p.gain, comp: p.comp, eco: p.eco, blood: p.blood, total: p.bloodTotal, pts: p.pts })) });
     this.phase = 'results'; this.deadline = now + 5000 / Math.max(1, this.speed * .75); this.dirty = true;
     this.emit({ t: 'bend' });
   }
@@ -666,14 +1087,17 @@ class Game {
     if (this.champion >= 0) this.log([{ p: this.champion }, ' é o ', { c: 'Campeão do Torneio Carmesim' }, '!']);
   }
   update(now) {
+    this.now = now;
     if (this.phase === 'prep') {
-      const humans = this.slots.filter(p => !p.bot && !p.elim);
+      const humans = this.slots.filter(p => !p.bot && !p.elim && !p.gone);
       const allReady = humans.length > 0 && humans.every(p => p.ready);
       if (allReady && this.deadline - now > 3000) { this.deadline = now + 3000; this.dirty = true; }
       if (now >= this.deadline) this.startBattle(now);
     } else if (this.phase === 'battle') {
       this.bAcc += Math.min(30, (now - this.bLast) / 1000) * this.speed; this.bLast = now;
       let n = 0; while (this.bAcc >= DT && n < 600 && !this.battle.done) { this.battle.step(DT); this.bAcc -= DT; n++; }
+      // quem caiu no meio da luta: o bot solta o poder por ele, uma vez só
+      for (const p of this.slots) if (p.away) { const w = this.arenaOf(p.pid); if (w) { const A = this.battle.arenas[w.a], S = A.sides[w.si]; if (!S.auto && !S.used && A.t >= S.autoT && p.obj !== 'mestre') { const t = A.autoAim(w.si); if (t) this.useCast(p, t[0], t[1]); } } }
       if (this.battle.done) this.finishBattle(now);
     } else if (this.phase === 'results') {
       if (now >= this.deadline) this.nextStep(now);
@@ -681,11 +1105,14 @@ class Game {
     if (this.dirty && now - this.lastEmit > 120) { this.dirty = false; this.lastEmit = now; this.emit({ t: 'state', s: this.pub(now) }); }
   }
   pub(now) {
-    return { phase: this.phase, step: this.step, left: Math.max(0, this.deadline - now), speed: this.speed, champion: this.champion, donation: this.donation, mu: this.mu,
-      players: this.slots.map(p => p && ({ pid: p.pid, name: p.name, color: p.color, faction: p.faction, bot: p.bot, gold: p.gold, blood: p.blood, bloodTotal: p.bloodTotal,
-        squads: p.squads, cells: p.cells, hero: p.hero, upg: p.upg, champs: p.champs, gain: p.gain, kills: p.kills, elim: p.elim, place: p.place, ready: p.ready, wins: p.wins, army: armyPts(p), canUndo: p.hist.length > 0 })) };
+    const rk = this.phase === 'lobby' ? [] : this.ranking();
+    return { phase: this.phase, step: this.step, left: Math.max(0, this.deadline - now), speed: this.speed, champion: this.champion, opts: this.opts, mu: this.mu, br: this.br,
+      mod: this.modOf(this.step), pve: this.pveOf(this.step), objOpen: this.objOpen(), merchOpen: this.merchOpen(),
+      players: this.slots.map(p => p && ({ pid: p.pid, name: p.name, color: p.color, faction: p.faction, bot: p.bot, gold: p.gold, blood: p.blood, bloodTotal: p.bloodTotal, pts: p.pts, pvp: p.pvp, rank: rk.indexOf(p.pid) + 1,
+        squads: p.squads, cells: p.cells, hero: p.hero, upg: p.upg, champs: p.champs, gain: p.gain, kills: p.kills, comp: p.comp, eco: p.eco, elim: p.elim, out: p.out, place: p.place, ready: p.ready, wins: p.wins, petUsed: !!p.petUsed, army: armyPts(p), canUndo: p.hist.length > 0,
+        order: p.order, obj: p.obj, objRes: p.objRes, merc: p.merc, away: p.away, gone: p.gone })) };
   }
 }
 
-root.Core = { prepTime, GOLD, EARLY, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
+root.Core = { armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
 })(typeof window !== 'undefined' ? window : globalThis);
