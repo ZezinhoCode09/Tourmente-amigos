@@ -1,0 +1,25 @@
+# Sistema e editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Configuração local do Claude Code
+.claude/settings.local.json
+
+# Python (ferramentas/)
+__pycache__/
+*.pyc
+.venv/
+
+# Node
+node_modules/
+
+# Gerados: site do deploy, zip do itch.io e folha de conferência das imagens
+_site/
+*.zip
+conferencia.png
+
+# Segredos
+.env
+.env.*
