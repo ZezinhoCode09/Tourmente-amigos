@@ -72,6 +72,8 @@ Dicas: o jogo roda no navegador do líder, então ele precisa deixar a aba abert
 - **Troca de líder**: se o líder sair ou cair, na sala ou na partida, assume a pessoa conectada que entrou primeiro.
 - Online testado só com conexão simulada entre abas, ainda não pela internet de verdade.
 Se alguém não conseguir conectar (rede de empresa/faculdade com NAT restrito), vai precisar de um servidor TURN.
+- Correções de tela (31/12): botões de ordem inteiros na loja, poderes do herói sem cobrir a lista de lutas, mensagens antigas que não voltam mais e nomes completos no placar.
+- `ferramentas/equilibrio/`: simulador de partidas só de bots, para medir o equilíbrio.
 
 ## Encaixar as imagens novas (grupos B a G)
 1. Ponha os PNG em `imagens-novas/`, com os nomes dos prompts (`B1-piso-castelo.png`, `C3-torre.png`...). Pode ser só uma parte.
