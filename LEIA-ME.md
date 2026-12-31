@@ -1,17 +1,19 @@
-# Torneio Carmesim (protótipo 0.11)
+# Torneio Carmesim (protótipo 0.12)
 
 Auto-batalha em arena para até 8 jogadores, inspirada nas regras dos mapas custom de Blood Tournament (WC3).
 Nomes, unidades e visual são originais, então dá para publicar sem problema de direitos.
 
 ## Arquivos
-- `index.html`: gráficos (Three.js low poly), interface e modo online (PeerJS/WebRTC)
+- `index.html`: desenho da arena (sprites 2D com Three.js), menus e interface
+- `opcoes.js`: opções pessoais (áudio, vídeo, interface), gerenciador de som e créditos
+- `rede.js`: modo online (PeerJS/WebRTC), lista de salas e troca de líder
 - `sprites.js`: sprites em pixel art de todos os personagens, desenhados por código (32 personagens × 4 quadros)
 - `core.js`: regras, dados das facções e heróis, simulação das lutas
 - `assets/`: fotos e sons dos heróis e `arte.js` (a sua arte desenhada dos personagens, embutida). Tudo precisa ir junto no zip
 - `assets/cenario.js`: cenário, efeitos e ícones desenhados. O que faltar usa o desenho antigo
 
 ## Regras (tiradas dos mapas)
-- 8 jogadores; 7 rodadas 1x1 em rodízio (todo mundo enfrenta todo mundo uma vez).
+- De 2 a 8 participantes, entre pessoas e bots; com 8, são 7 rodadas 1x1 em rodízio (todo mundo enfrenta todo mundo uma vez).
 - Ouro por rodada: 100, 100, 125, 150, 175, 200, 300. Tropas compradas são permanentes.
 - Pontos: vitória 3, empate 1, derrota 0. Definem a chave final. Empate: Sangue ganho nas 7 rodadas, confronto direto (se forem só dois), sorteio do início.
 - Sangue por rodada = valor do exército + valor das unidades que você matou. O vencedor ganha também 120/90/60 (rodadas 1 a 3)
@@ -51,13 +53,24 @@ O modo online não funciona dentro do Claude (o navegador bloqueia WebRTC ali). 
 1. Crie conta em itch.io > Dashboard > Create new project.
 2. Kind of project: HTML. Envie `torneio-carmesim.zip` (com a pasta assets) e marque "This file will be played in the browser".
 3. Viewport 1280x760, marque "Fullscreen button". Visibility: Draft ou Restricted (só quem tem o link).
-4. Abra o link, um jogador clica "Criar sala" e passa o código de 4 letras; os outros clicam "Entrar na sala".
+4. Abra o link, um jogador vai em "Jogar Online", clica "Criar sala" e passa o código de 4 letras; os outros entram com o código ou pela lista de salas.
 
-**Netlify Drop (mais rápido)**: abra app.netlify.com/drop e arraste a pasta com `index.html`, `core.js`, `sprites.js` e `assets`.
+**Netlify Drop (mais rápido)**: abra app.netlify.com/drop e arraste a pasta com `index.html`, `core.js`, `sprites.js`, `opcoes.js`, `rede.js` e `assets`.
 
-**GitHub Pages**: suba os arquivos (com `sprites.js` e a pasta `assets`) num repositório e ative Pages em Settings > Pages.
+**GitHub Pages**: suba os arquivos (com `sprites.js`, `opcoes.js`, `rede.js` e a pasta `assets`) num repositório e ative Pages em Settings > Pages.
 
-Dicas: o jogo roda no navegador do anfitrião, então ele precisa deixar a aba aberta e visível.
+Dicas: o jogo roda no navegador do líder, então ele precisa deixar a aba aberta e visível. Se ele sair, outro jogador assume.
+
+## Novidades da versão 0.12
+- **Menu principal** só com Jogar Solo, Jogar Online, Bestiário, Opções e Créditos. A preparação da partida ganhou telas próprias.
+- **Opções** (também durante a partida, sem pausar): 5 canais de áudio, resolução interna, tela cheia, gama, brilho, 4 qualidades com ajuste fino, limite de FPS e interface. Tudo fica salvo no navegador de cada jogador.
+- **Só 2D**: os modelos 3D, o botão que trocava o visual e o giro da câmera saíram.
+- **Áudio**: músicas, golpes e efeitos são provisórios, criados por código. Para trocar por arquivos, ponha o `.mp3` em `assets/` e aponte em `SONS` ou `MUSICA`, no `opcoes.js`.
+- **Sala online**: cada pessoa escolhe cor, herói e facção (ou sorteia) e marca "Estou pronto". Só o líder inicia, e só com todos prontos. Mudar vagas, velocidade ou regras pede a confirmação de todos de novo.
+- **De 2 a 8 participantes**. Com número ímpar, quem sobra na rodada enfrenta a "sombra" do exército de outro jogador. Na chave final, quem fica sem rival passa.
+- **Lista de salas**: até 12 salas abertas por vez aparecem para todos. As outras funcionam por código.
+- **Troca de líder**: se o líder sair ou cair, na sala ou na partida, assume a pessoa conectada que entrou primeiro.
+- Online testado só com conexão simulada entre abas, ainda não pela internet de verdade.
 Se alguém não conseguir conectar (rede de empresa/faculdade com NAT restrito), vai precisar de um servidor TURN.
 
 ## Encaixar as imagens novas (grupos B a G)
@@ -73,7 +86,7 @@ Se alguém não conseguir conectar (rede de empresa/faculdade com NAT restrito),
 - **Modificadores de arena** nas rodadas 3 e 5 (`MODS`), **eventos bônus** variados (`HORDES`, `BOSS`), **objetivos** na rodada 4 (`OBJ`), **Mercador errante** na rodada 6, desligado por padrão (`MERCH`).
 - **Disputa de lugares** de 3º a 8º, **revanche** com confirmação, **reconexão**, **opções de sala** e **reações** (tecla T).
 - Base pronta para magias futuras (`SPELLS`), ainda sem nenhuma magia.
-- Se o anfitrião fechar a aba, a partida acaba: não há servidor guardando o jogo.
+- (Mudou na 0.12) Se o anfitrião fechasse a aba, a partida acabava. Agora outro jogador assume.
 - Testes: `node ferramentas/testes.js` (26 testes de regras).
 
 ## Versão 0.10

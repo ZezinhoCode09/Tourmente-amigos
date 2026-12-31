@@ -23,11 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Testes de regras
-        run: node ferramentas/testes.js
+        run: |
+          node ferramentas/testes.js
+          node ferramentas/testes-sala.js
       - name: Montar o site
         run: |
           mkdir _site
-          cp -r index.html core.js sprites.js assets _site/
+          cp -r index.html core.js sprites.js opcoes.js rede.js assets _site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

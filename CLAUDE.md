@@ -16,8 +16,8 @@ Regras para o Claude:
 
 ## Testes
 
-`node ferramentas/testes.js` testa as regras de `core.js`. Rode antes de cada push. O deploy roda os mesmos testes e não publica se algum falhar.
+`node ferramentas/testes.js` testa as regras de `core.js` e `node ferramentas/testes-sala.js` testa a sala, a prontidão e a troca de líder. Rode os dois antes de cada push. O deploy roda os mesmos testes e não publica se algum falhar.
 
 ## Deploy
 
-`.github/workflows/deploy.yml` publica no GitHub Pages somente em push na `main`. O site leva apenas `index.html`, `core.js`, `sprites.js` e `assets/`. Se o jogo passar a usar um arquivo fora dessa lista, inclua-o no passo "Montar o site".
+`.github/workflows/deploy.yml` publica no GitHub Pages somente em push na `main`. O site leva apenas `index.html`, `core.js`, `sprites.js`, `opcoes.js`, `rede.js` e `assets/`. Se o jogo passar a usar um arquivo fora dessa lista, inclua-o no passo "Montar o site".

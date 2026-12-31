@@ -1,6 +1,7 @@
 // Testes de regras: node ferramentas/testes.js
 require(require('path').join(__dirname, '..', 'core.js')); const C = globalThis.Core, assert = require('assert');
-let n = 0; const T = (nome, f) => { f(); n++; console.log('ok  ' + nome); };
+// parte/total roda só um pedaço (ex.: 1/4), para rodar vários ao mesmo tempo
+const [parte, total] = (process.argv[2] || '1/1').split('/').map(Number); let n = 0, vez = 0; const T = (nome, f) => { if (vez++ % total !== parte - 1) return; f(); n++; console.log('ok  ' + nome); };
 const novo = (o = {}, seed = 7) => { const m = []; const g = new C.Game({ emit: x => m.push(x), rand: C.mulberry(seed), opts: o }); g.msgs = m; return g; };
 const luta = (g, now) => { const B = g.battle; while (!B.done) B.step(C.DT); g.finishBattle(now); };
 const passo = g => { const now = g.deadline; if (g.phase === 'prep') { g.update(now); luta(g, now); } else g.update(now); };
@@ -110,7 +111,7 @@ T('anfitrião, cliente e quem reconectou veem a mesma luta', () => {
     assert.equal(digest(B), digest(c)); if (r) assert.equal(digest(B), digest(r));
   }
 });
-T('revanche: mesmas pessoas e opções, recursos do zero', () => { const g = novo({ mods: false }); const i = humano(g, 'verde', 'igor'); g.start(0); ate(g, 9); g.rematch(); assert.equal(g.phase, 'lobby'); assert.equal(g.players.length, 1); const p = g.slots[i]; assert.deepEqual([p.name, p.faction, p.hero, p.blood, p.pts, p.wins, p.tok], ['Zé', 'verde', 'igor', 0, 0, 0, 'a']); assert.equal(g.opts.mods, false); g.start(0); assert.equal(g.phase, 'prep'); });
+T('revanche: mesmas pessoas e opções, recursos do zero', () => { const g = novo({ mods: false }); const i = humano(g, 'verde', 'igor'); g.start(0); ate(g, 9); g.rematch(); assert.equal(g.phase, 'lobby'); assert.equal(g.players.length, 1); const p = g.slots[i]; assert.deepEqual([p.name, p.faction, p.hero, p.blood, p.pts, p.wins, p.tok], ['Zé', 'verde', 'igor', 0, 0, 0, C.sha('carmesim:a')]); assert.equal(g.opts.mods, false); g.start(0); assert.equal(g.phase, 'prep'); });
 T('quem foi eliminado sai sem virar bot; consolação continua com bot', () => { const g = novo({ consol: false }); g.start(0); ate(g, 10); const p = g.slots.find(q => q.elim); p.bot = false; g.leave(p.pid); assert(p.gone && !p.bot && p.place === 5); while (g.phase !== 'end') passo(g); assert(g.champion >= 0); });
 T('eventos bônus: iguais para todos, variantes desligam', () => { const v = {}; for (let s = 0; s < 80; s++) { const g = novo({}, s); g.start(0); v[g.pves[1].k] = v[g.pves[2].k + '2'] = 1; assert.notEqual(g.pves[1].k, g.pves[2].k); const h = novo({ pve: false }, s); h.start(0); assert.equal(h.pves[2].k, 'campo'); } assert.deepEqual(Object.keys(v).sort(), ['campo', 'campo2', 'chefe2', 'mortos', 'mortos2']); });
 T('extremos: exército vazio, só curandeiros, só artilharia, dois "Proteger retaguarda"', () => {

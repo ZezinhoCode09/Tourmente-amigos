@@ -95,6 +95,34 @@ const EMOTES = { cd: 5, list: { rir: { n: 'Kkkk!', a: 'gata' }, medo: { n: 'Ai, 
 // Opções da sala. chaos fica reservado para um modo futuro e ainda não faz nada
 const OPTS = { donation: true, mods: true, pve: true, consol: true, obj: true, merch: false, emotes: true, chaos: false };
 
+// Sala: vagas, prontidão e começo da partida. Tempos em milissegundos
+const LOBBY = {
+  min: 2, max: 8,     // participantes, somando pessoas e robôs
+  off: 45000,         // vaga guardada para quem caiu na sala de espera
+  load: 25000,        // tempo máximo para todos carregarem
+  count: 3000,        // contagem antes de começar (só online)
+  grace: 15000,       // tempo para voltar depois de trocar de líder no meio da partida, antes de o robô comprar
+  msg: 'As configurações da partida foram alteradas. Confirme novamente que está pronto.',
+};
+// SHA-256 pequeno: a sala guarda só o resumo da chave de volta de cada jogador, nunca a chave
+function sha(txt) {
+  const K = [], H = [], fr = x => (x - Math.floor(x)) * 4294967296 | 0; let n = 2;
+  while (K.length < 64) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) { p = false; break; } if (p) { if (H.length < 8) H.push(fr(Math.pow(n, 1 / 2))); K.push(fr(Math.pow(n, 1 / 3))); } n++; }
+  const b = Array.from(unescape(encodeURIComponent(txt)), c => c.charCodeAt(0)), L = b.length * 8; b.push(128); while (b.length % 64 !== 56) b.push(0);
+  for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : L >>> i * 8 & 255);
+  const rr = (x, k) => x >>> k | x << 32 - k;
+  for (let o = 0; o < b.length; o += 64) {
+    const w = []; for (let i = 0; i < 64; i++) { if (i < 16) w[i] = b[o + i * 4] << 24 | b[o + i * 4 + 1] << 16 | b[o + i * 4 + 2] << 8 | b[o + i * 4 + 3]; else { const x = w[i - 15], y = w[i - 2]; w[i] = w[i - 16] + (rr(x, 7) ^ rr(x, 18) ^ x >>> 3) + w[i - 7] + (rr(y, 17) ^ rr(y, 19) ^ y >>> 10) | 0; } }
+    let [a, B, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) { const t = h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + (e & f ^ ~e & g) + K[i] + w[i] | 0, u = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + (a & B ^ a & c ^ B & c) | 0; h = g; g = f; f = e; e = d + t | 0; d = c; c = B; B = a; a = t + u | 0; }
+    [a, B, c, d, e, f, g, h].forEach((v, i) => H[i] = H[i] + v | 0);
+  }
+  return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+const lock = tok => tok ? sha('carmesim:' + String(tok).slice(0, 64)) : '';
+// Quem assume se o líder sair: a pessoa conectada que entrou primeiro na sala. Todos os computadores chegam à mesma ordem
+const heirs = (players, leader) => players.filter(p => p && !p.bot && !p.off && !p.away && !p.gone && p.pid !== leader).sort((a, b) => a.jo - b.jo).map(p => p.pid);
+
 // ---------------- Magias (estrutura pronta, nenhuma magia no jogo ainda) ----------------
 // defSpell({ id, n, cost, when: 'battle', target: 'area'|'mapa', area (quadrados), dur (s), max (usos por luta), heroes, can(game, p), start(arena, lado, x, z), tick(arena, efeito, dt), end(arena, efeito), fx })
 // start/tick/end rodam igual em todos os computadores: usar só arena.rng() para sorteio. O anfitrião valida custo, limite e condições em Game.useSpell.
@@ -218,11 +246,11 @@ function stepLabel(s, pve) {
   if (s.t === 'bonus') return 'Bônus ' + s.r + ': ' + (pve ? pveInfo(pve).n : HORDES.campo.n);
   return FINAL_N[s.r];
 }
-function prepTime(step) {
+function prepTime(step, first) {
   const s = SCHEDULE[step];
   if (step === 0) return 45;
   if (s.t === 'bonus') return 12;
-  if (s.t === 'final') return s.r === 0 ? 80 : 15;
+  if (s.t === 'final') return (first === undefined ? s.r === 0 : first) ? 80 : 15;
   return 30;
 }
 
@@ -386,7 +414,7 @@ class Arena {
     if (t.s.evade && this.rng() < t.s.evade) { this.ev.push({ k: 'dodge', x: t.x, z: t.z, fly: t.s.fly }); return; }
     const S = this.sides[u.side]; const s = u.s;
     let d = s.dmg * mult * (1 + S.aDM) * this.fury * (S.buffAtk > 0 ? 1.12 : 1);
-    if (s.crit && this.rng() < s.crit[0]) { d *= s.crit[1]; this.ev.push({ k: 'crit', x: t.x, z: t.z, fly: t.s.fly }); }
+    if (s.crit && this.rng() < s.crit[0]) { d *= s.crit[1]; this.ev.push({ k: 'crit', x: t.x, z: t.z, fly: t.s.fly, v: d }); }
     const tx = t.x, tz = t.z;
     this.dmg(t, d, u);
     if (s.stunHit && !t.dead && this.rng() < s.stunHit[0]) t.stun = Math.max(t.stun, s.stunHit[1]);
@@ -646,7 +674,7 @@ class Arena {
       this.ev.push({ k: 'spell', h, x: cx, z: cz, half, pid: S.pid, side: si });
     } else if (h === 'igor') {
       let card = Math.floor(this.rng() * 4), txt = '';
-      if (card >= 2 && (O.pid < 0 || S.stole)) card = 1;
+      if (card >= 2 && (O.pid < 0 || S.pid < 0 || S.stole)) card = 1;
       let ax = S.sign * (this.plat.hx * .5), az = 0, n = 0;
       for (const a of this.units) if (!a.dead && a.side === si) { if (!n) { ax = 0; az = 0; } ax += a.x; az += a.z; n++; }
       if (n) { ax /= n; az /= n; }
@@ -760,25 +788,131 @@ class Game {
     this.emit = opts.emit || (() => {});
     this.rand = opts.rand || Math.random;
     this.opts = Object.assign({}, OPTS, opts.opts); if (opts.donation !== undefined) this.opts.donation = !!opts.donation;
-    this.slots = Array(8).fill(null); this.speed = opts.speed || 1; this.now = 0; this.lastEmit = 0; this.reset();
+    this.slots = Array(8).fill(null); this.speed = opts.speed || 1; this.now = 0; this.lastEmit = 0; this.jo = 0;
+    this.remap = opts.remap || (() => {}); this.leader = 0;
+    // lob = sala configurável (humanos + robôs). Sem ela, a partida completa 8 lugares com robôs
+    this.lob = opts.lobby ? { humans: 1, bots: 7, online: false, colors: Array(8).fill(true) } : null;
+    this.reset(); if (this.lob) { this.setSeats(opts.lobby.humans, opts.lobby.bots); this.lob.online = !!opts.lobby.online; this.syncBots(); }
   }
   reset() {
     this.phase = 'lobby'; this.step = -1; this.deadline = 0; this.mu = []; this.battle = null; this.champion = -1; this.dirty = true;
-    this.br = null; this.h2h = {}; this.mods = {}; this.pves = {}; this.casts = []; this.eco = [];
+    this.br = null; this.h2h = {}; this.h2n = {}; this.mods = {}; this.pves = {}; this.casts = []; this.eco = []; this.f0 = 0; this.go = 0;
   }
   newPlayer(pid, name, faction, bot) {
-    return { pid, name: String(name || PCN[pid]).slice(0, 16), color: PCOL[pid], faction: faction || 'rand', bot: !!bot, gold: 0, blood: 0, bloodTotal: 0, pvp: 0, pts: 0, tie: 0,
-      squads: {}, cells: {}, hero: 'rand', upg: [], champs: {}, gain: 0, kills: 0, comp: 0, eco: null, elim: false, out: false, place: 0, ready: false, hist: [], wins: 0,
-      order: 'form', obj: '', objRes: '', merc: '', mercDone: false, seen: null, tok: '', away: false, gone: false, emT: -1e9 };
+    return { pid, name: String(name || PCN[pid]).slice(0, 16), color: PCOL[pid], col: pid, pick: this.lob ? 'rand' : pid, faction: faction || 'rand', bot: !!bot, gold: 0, blood: 0, bloodTotal: 0, pvp: 0, pts: 0, tie: 0,
+      squads: {}, cells: {}, hero: 'rand', upg: [], champs: {}, gain: 0, kills: 0, comp: 0, eco: null, elim: false, out: false, place: 0, ready: !!bot, hist: [], wins: 0,
+      order: 'form', obj: '', objRes: '', merc: '', mercDone: false, seen: null, tok: '', away: false, gone: false, emT: -1e9, jo: bot ? 0 : ++this.jo, off: false, offAt: 0, syn: false, ld: !!bot, grace: 0 };
   }
   addHuman(name, faction, tok) {
-    if (this.phase !== 'lobby') return -1;
+    if (this.phase !== 'lobby') return -1; if (this.lob && this.humans().length >= this.lob.humans) return -1;
     const pid = this.slots.indexOf(null); if (pid < 0) return -1;
-    this.slots[pid] = this.newPlayer(pid, name, faction, false); this.slots[pid].tok = tok ? String(tok).slice(0, 64) : ''; this.dirty = true; return pid;
+    this.slots[pid] = this.newPlayer(pid, name, faction, false); this.slots[pid].tok = lock(tok); this.dirty = true; return pid;
   }
-  leave(pid) {
+
+  // ---------- sala de espera ----------
+  humans() { return this.slots.filter(p => p && !p.bot); }
+  // muda as vagas. Devolve '' ou o motivo da recusa
+  setSeats(h, b) {
+    const L = this.lob, ok = (v, a, z) => Number.isInteger(v) && v >= a && v <= z;
+    if (!L || !ok(h, 1, LOBBY.max) || !ok(b, 0, LOBBY.max - 1)) return 'Quantidade inválida.';
+    if (h + b > LOBBY.max) return 'O máximo é de ' + LOBBY.max + ' participantes, somando pessoas e bots.';
+    if (h + b < LOBBY.min) return 'São necessários pelo menos ' + LOBBY.min + ' participantes.';
+    if (h < this.humans().length) return 'Já há mais pessoas na sala do que isso.';
+    if (L.colors.filter(Boolean).length < h + b) return 'Há menos cores liberadas do que participantes.';
+    L.humans = h; L.bots = b; this.syncBots(); return '';
+  }
+  syncBots() {
+    const bots = this.slots.filter(p => p && p.bot);
+    while (bots.length > this.lob.bots) this.slots[bots.pop().pid] = null;
+    while (bots.length < this.lob.bots) { const i = this.slots.lastIndexOf(null); if (i < 0) break; const nm = BOTN.find(n => !this.slots.some(p => p && p.name === 'Bot ' + n)); bots.push(this.slots[i] = this.newPlayer(i, 'Bot ' + nm, 'rand', true)); }
+    this.dirty = true;
+  }
+  // regras compartilhadas mudaram: todo mundo confirma de novo
+  unready(msg) { let had = false; for (const p of this.humans()) { had = had || p.ready; p.ready = false; } this.dirty = true; if (had || msg) this.emit({ t: 'rules', m: msg || LOBBY.msg }); }
+  // tudo o que impede o começo agora. Lista vazia = pode começar
+  blocks() {
+    const L = this.lob, B = []; if (!L) return B; const P = this.players, H = this.humans(), n = L.humans + L.bots, on = H.filter(p => !p.off);
+    if (this.phase !== 'lobby') B.push('A partida já está começando.');
+    if (n < LOBBY.min || n > LOBBY.max || P.length > n || P.length - H.length !== L.bots) B.push('A quantidade de participantes é inválida.');
+    for (const p of H) if (p.off) B.push(p.name + ' está desconectado e ainda ocupa uma vaga.');
+    const miss = L.humans - H.length; if (miss > 0) B.push(miss === 1 ? 'Falta 1 jogador entrar na sala.' : 'Faltam ' + miss + ' jogadores entrarem na sala.');
+    if (on.some(p => !p.syn)) B.push('A sala ainda está sincronizando.');
+    const nr = on.filter(p => !p.ready).length; if (nr) B.push(nr === 1 ? 'Falta 1 jogador ficar pronto.' : 'Faltam ' + nr + ' jogadores ficarem prontos.');
+    const c = P.map(p => p.pick).filter(k => k !== 'rand'); if (new Set(c).size !== c.length || c.some(k => !L.colors[k])) B.push('Há conflito de cores.');
+    if (L.colors.filter(Boolean).length < n) B.push('Há menos cores liberadas do que participantes.');
+    if (P.some(p => !(FACTIONS[p.faction] || p.faction === 'rand') || !(HEROES[p.hero] || p.hero === 'rand'))) B.push('Há uma escolha inválida.');
+    if (![1, 2, 3].includes(this.speed)) B.push('A velocidade é inválida.');
+    return B;
+  }
+  lobbyAct(p, a) {
+    const L = this.lob, lead = p.pid === this.leader, own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), t = a.type;
+    const set = (k, v) => { if (p[k] === v) return ''; p[k] = v; p.ready = false; this.dirty = true; return ''; };
+    const freeCol = (k, me) => Number.isInteger(k) && k >= 0 && k < 8 && L.colors[k] ? (this.slots.some(q => q && q !== me && q.pick === k) ? 'Essa cor já foi escolhida.' : '') : 'Essa cor não está disponível.';
+    if (t === 'synced') { if (!p.syn) { p.syn = true; this.dirty = true; } return ''; }
+    if (t === 'faction') return own(FACTIONS, a.f) || a.f === 'rand' ? set('faction', a.f) : 'Facção inválida.';
+    if (t === 'hero') return own(HEROES, a.h) || a.h === 'rand' ? set('hero', a.h) : 'Herói inválido.';
+    if (t === 'color') { if (a.c === 'rand') return set('pick', 'rand'); const e = freeCol(a.c, p); return e || set('pick', a.c); }
+    if (t === 'allrand') { set('hero', 'rand'); set('faction', 'rand'); return set('pick', 'rand'); }
+    if (t === 'name') { if (typeof a.n === 'string' && a.n.trim()) { p.name = a.n.trim().slice(0, 16); this.dirty = true; } return ''; }
+    if (t === 'ready') { const v = a.v === undefined ? !p.ready : a.v === true; if (v && !p.syn) return 'A sala ainda está sincronizando.'; p.ready = v; this.dirty = true; return ''; }
+    if (!['seats', 'opt', 'speed', 'colors', 'botcolor', 'kick', 'start'].includes(t)) return 'Pedido desconhecido.';
+    if (!lead) return 'Só o líder da sala pode fazer isso.';
+    if (t === 'seats') { if (a.h === L.humans && a.b === L.bots) return ''; const e = this.setSeats(a.h, a.b); if (!e) this.unready(); return e; }
+    if (t === 'opt') { if (!own(OPTS, a.k) || typeof a.v !== 'boolean') return 'Regra inválida.'; if (this.opts[a.k] !== a.v) { this.opts[a.k] = a.v; this.unready(); } return ''; }
+    if (t === 'speed') { if (![1, 2, 3].includes(a.v)) return 'Velocidade inválida.'; if (this.speed !== a.v) { this.speed = a.v; this.unready(); } return ''; }
+    if (t === 'colors') {
+      if (!Number.isInteger(a.c) || a.c < 0 || a.c > 7 || typeof a.on !== 'boolean') return 'Cor inválida.'; if (L.colors[a.c] === a.on) return '';
+      if (!a.on && L.colors.filter(Boolean).length <= L.humans + L.bots) return 'É preciso ter pelo menos uma cor por participante.';
+      L.colors[a.c] = a.on; this.dirty = true; const q = !a.on && this.slots.find(q => q && q.pick === a.c); if (q) { q.pick = 'rand'; if (!q.bot) this.unready(); } return '';
+    }
+    if (t === 'botcolor') { const q = this.slots[a.pid]; if (!q || !q.bot) return 'Só dá para escolher a cor dos bots.'; if (a.c !== 'rand') { const e = freeCol(a.c, q); if (e) return e; } q.pick = a.c; this.dirty = true; return ''; }
+    if (t === 'kick') { const q = this.slots[a.pid]; if (!q || q.bot || !q.off) return 'Só dá para liberar a vaga de quem caiu.'; this.slots[q.pid] = null; this.dirty = true; return ''; }
+    const B = this.blocks(); if (B.length) return B[0];
+    this.load0(this.now); return '';
+  }
+  // começo da partida: trava a sala, sorteia o que ficou aleatório e espera todos carregarem
+  load0(now) {
+    this.phase = 'loading'; this.go = 0; this.deadline = now + LOBBY.load; for (const p of this.slots) if (p) p.ld = p.bot;
+    this.draw(); this.dirty = true; this.lastEmit = 0;
+  }
+  // deu errado antes de começar: a sala volta inteira para a espera
+  abort(msg) {
+    if (this.phase !== 'loading') return; this.phase = 'lobby'; this.go = 0; while (this.slots.length < 8) this.slots.push(null);
+    for (const p of this.slots) if (p) { p.faction = p.pf; p.hero = p.ph; p.pick = p.pc; p.ld = p.bot; }
+    this.unready(msg); this.lastEmit = 0;
+  }
+  // sorteio único de facção, herói e cor, e lugares seguidos (pessoas primeiro, robôs depois)
+  draw() {
+    const keys = Object.keys(FACTIONS), hk = Object.keys(HEROES), R = this.rand;
+    if (this.lob) {
+      const o = this.humans().concat(this.slots.filter(p => p && p.bot)), map = {}, lead = this.slots[this.leader];
+      o.forEach((p, i) => { map[p.pid] = i; p.pid = i; }); this.slots = o; this.leader = lead ? lead.pid : 0; this.remap(map);
+    } else for (let i = 0; i < 8; i++) if (!this.slots[i]) this.slots[i] = this.newPlayer(i, 'Bot ' + BOTN[i], 'rand', true);
+    for (const p of this.slots) { p.pf = p.faction; if (!FACTIONS[p.faction]) p.faction = keys[Math.floor(R() * keys.length)]; }
+    for (const p of this.slots) { p.ph = p.hero; if (!HEROES[p.hero]) p.hero = hk[Math.floor(R() * hk.length)]; }
+    const free = []; for (let c = 0; c < 8; c++) if ((!this.lob || this.lob.colors[c]) && !this.slots.some(p => p.pick === c)) free.push(c);
+    for (const p of this.slots) { p.pc = p.pick; p.col = p.pick === 'rand' ? free.splice(Math.floor(R() * free.length), 1)[0] : p.pick; p.color = PCOL[p.col]; }
+  }
+  // cópia completa da partida para quem vai assumir se o líder sair. As chaves vão só como resumo
+  save(now) {
+    const o = {}; for (const k of ['phase', 'step', 'opts', 'lob', 'leader', 'mu', 'br', 'h2h', 'h2n', 'mods', 'pves', 'casts', 'champion', 'speed', 'jo', 'f0', 'slots']) o[k] = this[k];
+    o.left = this.deadline - now; if (this.phase === 'battle') { o.spec = this.battle.spec; o.tick = this.battle.tick; } return o;
+  }
+  // assume a partida: pid é o novo líder. gone = o líder antigo saiu de propósito
+  static load(o, args, pid, now, live, gone) {
+    const g = new Game(args), old = o.leader; o = JSON.parse(JSON.stringify(o)); for (const k in o) if (!['left', 'spec', 'tick'].includes(k)) g[k] = o[k];
+    g.now = now; g.deadline = now + o.left; g.leader = pid; g.dirty = true;
+    if (o.phase === 'loading') { g.phase = 'loading'; g.abort('O líder saiu durante o carregamento. Confirme novamente que está pronto.'); }
+    if (g.phase === 'lobby') { for (const p of g.humans()) { p.ready = false; if (p.pid !== pid) { p.off = true; p.offAt = now; p.syn = false; } } if (gone && old !== pid) g.slots[old] = null; }
+    else for (const p of g.slots) if (p.pid !== pid && !p.bot && !p.gone) { if (p.elim || g.phase === 'end') { p.gone = true; continue; } p.bot = p.away = true; p.nm0 = p.name; p.name += ' (bot)'; p.grace = now + LOBBY.grace; }
+    if (g.phase === 'battle') { if (live && live.spec.seed === o.spec.seed) g.battle = live; else { g.battle = new Battle(o.spec); for (const c of g.casts) g.battle.queueCast(c); while (g.battle.tick < o.tick && !g.battle.done) g.battle.step(DT); } g.bLast = now; g.bAcc = 0; }
+    return g;
+  }
+  // bye = saiu de propósito. Quem só caiu na sala guarda a vaga por um tempo
+  leave(pid, bye) {
     const p = this.slots[pid]; if (!p || p.away || p.gone) return;
-    if (this.phase === 'lobby') this.slots[pid] = null;
+    if (this.phase === 'loading') this.abort(p.name + (bye ? ' saiu' : ' caiu') + ' durante o carregamento. Confirme novamente que está pronto.');
+    if (this.phase === 'lobby') { if (this.lob && !bye) { p.off = true; p.offAt = this.now; p.ready = p.syn = false; } else this.slots[pid] = null; }
     else if (p.elim || this.phase === 'end') { p.gone = true; this.log([{ p: pid }, ' saiu da sala. O resultado dele fica guardado.']); }
     else {
       p.bot = p.away = true; p.nm0 = p.name; p.name = p.name + ' (bot)';
@@ -788,39 +922,41 @@ class Game {
   }
   // Volta de quem caiu: só com a chave criada quando entrou na sala. Devolve a vaga ou -1
   rejoin(tok) {
-    if (!tok || this.phase === 'lobby') return -1;
-    const p = this.slots.find(q => q && q.tok && q.tok === String(tok)); if (!p) return -1;
-    if (p.away) { p.bot = p.away = false; p.name = p.nm0; if (this.phase === 'prep') p.ready = false; }
+    if (!tok || this.phase === 'loading') return -1; const h = lock(tok);
+    const p = this.slots.find(q => q && q.tok && q.tok === h); if (!p) return -1;
+    if (this.phase === 'lobby') { p.off = p.ready = p.syn = false; this.dirty = true; return p.pid; }
+    if (p.away) { p.bot = p.away = false; p.grace = 0; p.name = p.nm0; if (this.phase === 'prep') p.ready = false; }
     p.gone = false; this.log([{ p: p.pid }, ' voltou para a partida.']); this.dirty = true; return p.pid;
   }
   // o que um cliente precisa para montar a luta em andamento: receita, poderes já usados e até onde andou
   syncPack() { return this.battle && this.phase === 'battle' ? { t: 'sync', spec: this.battle.spec, casts: this.casts.slice(), tick: this.battle.tick } : null; }
   // Revanche: mesma sala, mesmas pessoas e opções, tudo o mais do zero
   rematch() {
-    const old = this.slots; this.reset();
-    this.slots = old.map(p => { if (!p || p.gone || p.away || p.bot) return null; const n = this.newPlayer(p.pid, p.name, p.pf || p.faction, false); n.hero = p.ph || p.hero; n.tok = p.tok; return n; });
+    const old = this.slots; this.reset(); const back = p => { const n = this.newPlayer(p.pid, p.name, p.pf || p.faction, p.bot); n.hero = p.ph || p.hero; n.tok = p.tok; n.jo = p.jo; if (p.pc !== undefined) n.pick = p.pc; n.syn = true; return n; };
+    this.slots = old.map(p => !p || p.gone || p.away || p.bot && !this.lob ? null : back(p)); while (this.slots.length < 8) this.slots.push(null); if (this.lob) this.syncBots();
   }
   get players() { return this.slots.filter(Boolean); }
   log(m) { this.emit({ t: 'log', m }); }
-  start(now) {
-    const keys = Object.keys(FACTIONS);
-    for (let i = 0; i < 8; i++) if (!this.slots[i]) this.slots[i] = this.newPlayer(i, 'Bot ' + BOTN[i], 'rand', true);
-    for (const p of this.slots) { p.pf = p.faction; if (!FACTIONS[p.faction]) p.faction = keys[Math.floor(this.rand() * keys.length)]; }
-    const hk = Object.keys(HEROES);
-    for (const p of this.slots) { p.ph = p.hero; if (!HEROES[p.hero]) p.hero = hk[Math.floor(this.rand() * hk.length)]; }
+  start(now) { this.draw(); this.begin(now); }
+  begin(now) {
+    const N = this.slots.length; this.f0 = N <= 2 ? 2 : N <= 4 ? 1 : 0; // chave: final direta, semifinais ou quartas
+    for (const p of this.slots) { p.off = false; p.ready = false; }
     // sorteios da partida, todos decididos agora: desempate absoluto, modificadores e eventos bônus
     const x = this.xr = mulberry(Math.floor(this.rand() * 2147483647)), draw = a => a.splice(Math.floor(x() * a.length), 1)[0];
-    const T = [0, 1, 2, 3, 4, 5, 6, 7]; for (const p of this.slots) p.tie = draw(T);
+    const T = this.slots.map((p, i) => i); for (const p of this.slots) p.tie = draw(T);
     const M = Object.keys(MODS); for (const r of MOD_ROUNDS) { const k = draw(M); this.mods[r] = this.opts.mods ? k : 'trad'; }
     const k1 = draw(PVE.bonus1.slice()), k2 = draw(PVE.bonus2.filter(k => k !== k1)), b = Math.floor(x() * BOSS.list.length);
     this.pves = this.opts.pve ? { 1: { k: k1 }, 2: { k: k2, b } } : { 1: { k: 'campo' }, 2: { k: 'campo' } };
     this.log(['O Torneio Carmesim começou! Vitórias valem ', { c: 'pontos' }, ' para a chave final; ', { c: 'Sangue' }, ' compra melhorias e campeões.']);
     this.nextStep(now);
   }
+  // rodízio para qualquer número de jogadores. Se for ímpar, [x] sozinho enfrenta a sombra de outro exército
   roundRobin(r) {
-    const a = []; for (let i = 0; i < 7; i++) a.push((i + r) % 7);
-    return [[7, a[0]], [a[1], a[6]], [a[2], a[5]], [a[3], a[4]]];
+    const N = this.slots.length, M = N + N % 2, k = M - 1, a = [], out = []; for (let i = 0; i < k; i++) a.push((i + r) % k);
+    for (let i = 0; i < M / 2; i++) out.push((i ? [a[i], a[k - i]] : [k, a[0]]).filter(q => q < N));
+    return out;
   }
+  shadowOf(p, r) { const N = this.slots.length; return (p + 1 + r % (N - 1)) % N; }
   modOf(step) { const s = SCHEDULE[step]; return s && s.t === 'vs' && this.mods[s.r] || 'trad'; }
   pveOf(step) { const s = SCHEDULE[step]; return s && s.t === 'bonus' ? this.pves[s.r] : null; }
   objOpen() { const s = SCHEDULE[this.step]; return this.opts.obj && !!s && s.t === 'vs' && s.r === OBJ.round; }
@@ -837,13 +973,14 @@ class Game {
   }
   nextStep(now) {
     this.step++; this.battle = null; this.casts = [];
+    while (SCHEDULE[this.step] && SCHEDULE[this.step].t === 'final' && SCHEDULE[this.step].r < this.f0) this.step++;
     if (this.step >= SCHEDULE.length) return this.end(now);
     const s = SCHEDULE[this.step];
     for (const p of this.slots) { p.ready = false; p.hist = []; p.gain = 0; p.kills = 0; p.comp = 0; p.eco = null; }
     if (s.t === 'vs') {
       const g = GOLD[s.r - 1], M = MODS[this.modOf(this.step)];
       for (const p of this.slots) p.gold += g;
-      this.mu = this.roundRobin(s.r - 1).map((pr, i) => ({ plat: i * 2, p: pr }));
+      this.mu = this.roundRobin(s.r - 1).map((pr, i) => pr.length > 1 ? { plat: i * 2, p: pr } : { plat: i * 2, p: pr, gh: this.shadowOf(pr[0], s.r - 1) });
       this.log(['Prepare-se para a ', { c: stepLabel(s) }, '. Você recebeu ' + g + ' de ouro.']);
       if (this.opts.mods && MOD_ROUNDS.includes(s.r)) this.log(['Modificador desta rodada, igual para todos: ', { c: M.n }, '. ' + M.d]);
       if (this.objOpen()) this.log([{ c: 'Objetivo secundário:' }, ' escolha 1 na loja, se quiser. Só nesta rodada.']);
@@ -852,19 +989,21 @@ class Game {
       this.mu = this.slots.map((p, i) => ({ plat: i, p: [i] })); const E = pveInfo(this.pveOf(this.step));
       this.log([{ c: E.n + '!' }, ' ' + E.d]);
     } else {
-      if (s.r === 0) {
-        const o = this.ranking();
-        this.br = { seeds: o, rounds: [[[o[0], o[7]], [o[3], o[4]], [o[1], o[6]], [o[2], o[5]]]], cons: [] };
-        this.log([{ c: 'Torneio final!' }, ' Gaste seu Sangue em campeões. Chave pela classificação: 1º contra 8º, 2º contra 7º, 3º contra 6º, 4º contra 5º.']);
+      if (s.r === this.f0) {
+        const o = this.ranking(), P = (x, y) => [o[x], o[y]].filter(q => q !== undefined), N = o.length;
+        this.br = { seeds: o, rounds: N > 4 ? [[P(0, 7), P(3, 4), P(1, 6), P(2, 5)]] : N > 2 ? [[], [P(0, 3), P(1, 2)]] : [[], [], [P(0, 1)]], cons: Array.from({ length: this.f0 }, () => []) };
+        this.log([{ c: 'Torneio final!' }, ' Gaste seu Sangue em campeões. ' + (N === 8 ? 'Chave pela classificação: 1º contra 8º, 2º contra 7º, 3º contra 6º, 4º contra 5º.' : N > 2 ? 'Chave pela classificação: os primeiros pegam os últimos' + (N === 4 ? '.' : ', e quem ficar sem rival passa direto.') : 'Os dois disputam o título.')]);
       }
-      const M = this.br.rounds[s.r], K = this.br.cons[s.r - 1] || [];
-      if (s.r === 0) this.mu = M.map((pr, i) => ({ plat: [0, 2, 4, 6][i], p: pr, k: 'q', lab: 'Quartas' }));
-      else if (s.r === 1) this.mu = M.map((pr, i) => ({ plat: [2, 6][i], p: pr, k: 's', lab: 'Semifinal' })).concat(K.map((pr, i) => ({ plat: [0, 4][i], p: pr, k: 'c', lab: 'Consolação' })));
-      else this.mu = M.map(pr => ({ plat: 8, p: pr, k: 'f', lab: 'Grande final' })).concat(K.map((pr, i) => ({ plat: [2, 4, 6][i], p: pr, k: 't' + (3 + i * 2), lab: (3 + i * 2) + 'º lugar' })));
-      if (s.r > 0) this.log(['Prepare-se: ', { c: FINAL_N[s.r] }, '!' + (K.length ? ' Quem perdeu continua na disputa pelos outros lugares.' : '')]);
+      // cada par vira uma luta; quem está sozinho no par passa direto e só arruma o exército
+      const M = this.br.rounds[s.r], K = this.br.cons[s.r - 1] || [], E = [], add = (pr, plat, k, lab, j) => { if (pr.length) E.push(pr.length > 1 ? { plat, p: pr, k, lab, j } : { plat, p: pr, k, lab: 'Passe livre', j, bye: 1 }); };
+      if (s.r === 0) M.forEach((pr, i) => add(pr, [0, 2, 4, 6][i], 'q', 'Quartas', i));
+      else if (s.r === 1) { M.forEach((pr, i) => add(pr, [2, 6][i], 's', 'Semifinal', i)); K.forEach((pr, i) => add(pr, [0, 4][i], 'c', 'Consolação', i)); }
+      else { M.forEach(pr => add(pr, 8, 'f', 'Grande final', 0)); K.forEach((pr, i) => { if (pr.length > 1) add(pr, [2, 4, 6][i], 't' + (3 + i * 2), (3 + i * 2) + 'º lugar', i); }); }
+      this.mu = E.filter(m => !m.bye).concat(E.filter(m => m.bye));
+      if (s.r > this.f0) this.log(['Prepare-se: ', { c: FINAL_N[s.r] }, '!' + (this.mu.some(m => m.k === 'c' || m.k[0] === 't') ? ' Quem perdeu continua na disputa pelos outros lugares.' : '')]);
     }
     this.phase = 'prep';
-    this.deadline = now + prepTime(this.step) * 1000 / Math.max(1, this.speed * .75) + 5000;
+    this.deadline = now + prepTime(this.step, s.t === 'final' && s.r === this.f0) * 1000 / Math.max(1, this.speed * .75) + 5000;
     for (const p of this.slots) if (p.bot && !p.elim) this.botThink(p);
     this.dirty = true;
   }
@@ -901,7 +1040,9 @@ class Game {
       if (!this.opts.emotes || this.phase === 'lobby' || !Object.prototype.hasOwnProperty.call(EMOTES.list, a.k) || this.now - p.emT < EMOTES.cd * 1000) return;
       p.emT = this.now; this.emit({ t: 'emote', pid, k: a.k }); return;
     }
+    if (this.phase === 'loading') { if (a.type === 'loaded' && !p.ld) { p.ld = true; this.dirty = true; } return; }
     if (this.phase === 'lobby') {
+      if (this.lob) return this.lobbyAct(p, a);
       if (a.type === 'faction' && (FACTIONS[a.f] || a.f === 'rand')) p.faction = a.f;
       if (a.type === 'hero' && (HEROES[a.h] || a.h === 'rand')) p.hero = a.h;
       if (a.type === 'name' && typeof a.n === 'string') p.name = a.n.slice(0, 16) || p.name;
@@ -963,7 +1104,7 @@ class Game {
     else if (t === 'merc') { p.gold += v; p.merc = ''; }
   }
   // o que o próximo rival mostrou na última luta (todo mundo pode assistir às outras arenas)
-  foeOf(p) { const m = this.mu.find(q => q.p.length === 2 && q.p.includes(p.pid)); const o = m && this.slots[m.p[0] === p.pid ? m.p[1] : m.p[0]]; return o && o.seen ? armyShape(o.faction, o.seen) : null; }
+  foeOf(p) { const m = this.mu.find(q => !q.bye && q.p.includes(p.pid)); const o = m && this.slots[m.gh !== undefined ? m.gh : m.p[0] === p.pid ? m.p[1] : m.p[0]]; return o && o.seen ? armyShape(o.faction, o.seen) : null; }
   botThink(p) {
     const f = FACTIONS[p.faction], R = this.rand, fin = this.finalOpen(), foe = this.foeOf(p), s = SCHEDULE[this.step];
     for (const u of f.upg.slice().sort(() => R() - .5)) {
@@ -1004,7 +1145,9 @@ class Game {
     const s = SCHEDULE[this.step];
     const dd = pid => Object.assign(desc(this.slots[pid]), { auto: this.slots[pid].bot });
     const mod = this.modOf(this.step), pve = this.pveOf(this.step);
-    const arenas = this.mu.map(m => ({ plat: m.plat, peasants: s.t === 'bonus', pve, mod, final: s.t === 'final', late: this.step > 5, sides: s.t === 'bonus' ? [dd(m.p[0]), null] : m.p.map(dd) }));
+    // sombra: cópia do exército de outro jogador. pid -1 = não ganha nem perde nada
+    const gh = pid => Object.assign(desc(this.slots[pid]), { pid: -1, auto: true, obj: '' });
+    const arenas = this.mu.filter(m => !m.bye).map(m => ({ plat: m.plat, peasants: s.t === 'bonus', pve, mod, final: s.t === 'final', late: this.step > 5, sides: s.t === 'bonus' ? [dd(m.p[0]), null] : m.gh !== undefined ? [dd(m.p[0]), gh(m.gh)] : m.p.map(dd) }));
     const spec = { seed: Math.floor(this.rand() * 2147483647), kind: s.t, speed: this.speed, arenas };
     for (const p of this.slots) p.seen = Object.assign({}, p.squads);
     this.battle = new Battle(spec); this.bLast = now; this.bAcc = 0; this.casts = [];
@@ -1032,7 +1175,7 @@ class Game {
   }
   finishBattle(now) {
     const s = SCHEDULE[this.step], B = this.battle;
-    for (const a of B.arenas) for (const k in a.kills) this.slots[k].kills += flo(a.kills[k]);
+    for (const a of B.arenas) for (const k in a.kills) if (this.slots[k]) this.slots[k].kills += flo(a.kills[k]);
     const steal = kind => { for (const a of B.arenas) for (const st of a.steals) {
       if (st.kind !== kind) continue;
       const fr = this.slots[st.from], to = this.slots[st.to]; if (!fr || !to) continue;
@@ -1046,34 +1189,42 @@ class Game {
     if (s.t === 'vs') {
       for (const a of B.arenas) {
         const pr = a.sides.map(S => this.slots[S.pid]);
-        pr.forEach((p, i) => { const e = p.eco = { army: armyPts(p), kills: p.kills, fix: 0, surv: 0, comp: 0, obj: 0, steal: 0, pts: 0 }; if (a.winner === i) { e.fix = ECON.winBonus[s.r - 1] || 0; e.surv = this.survBonus(a, i, e.army); } p.gain = e.army + e.kills + e.fix + e.surv; });
-        const key = Math.min(pr[0].pid, pr[1].pid) + '-' + Math.max(pr[0].pid, pr[1].pid);
-        if (a.winner >= 0) {
-          const w = pr[a.winner], l = pr[1 - a.winner]; w.wins++; w.eco.pts = ECON.pts.win; l.eco.pts = ECON.pts.loss; this.h2h[key] = w.pid;
-          this.log([{ p: w.pid }, ' venceu ', { p: l.pid }, ': +' + ECON.pts.win + ' pontos e +' + (w.eco.fix + w.eco.surv) + ' de Sangue de bônus.']);
-        } else { this.h2h[key] = -1; pr.forEach(p => p.eco.pts = ECON.pts.draw); this.log([{ p: pr[0].pid }, ' e ', { p: pr[1].pid }, ' empataram: +' + ECON.pts.draw + ' ponto para cada.']); }
+        pr.forEach((p, i) => { if (!p) return; const e = p.eco = { army: armyPts(p), kills: p.kills, fix: 0, surv: 0, comp: 0, obj: 0, steal: 0, pts: 0 }; if (a.winner === i) { e.fix = ECON.winBonus[s.r - 1] || 0; e.surv = this.survBonus(a, i, e.army); } p.gain = e.army + e.kills + e.fix + e.surv; });
+        const w = a.winner >= 0 ? pr[a.winner] : null, l = a.winner >= 0 ? pr[1 - a.winner] : null;
+        if (w) { w.wins++; w.eco.pts = ECON.pts.win; } if (l) l.eco.pts = ECON.pts.loss; if (a.winner < 0) pr.forEach(p => { if (p) p.eco.pts = ECON.pts.draw; });
+        if (!pr[0] || !pr[1]) { // luta contra a sombra
+          const p = pr[0] || pr[1], G = [{ p: this.mu[B.arenas.indexOf(a)].gh }];
+          this.log([{ p: p.pid }, a.winner < 0 ? ' empatou com a sombra de ' : w ? ' venceu a sombra de ' : ' perdeu para a sombra de ', G[0], ': +' + p.eco.pts + (w ? ' pontos e +' + (p.eco.fix + p.eco.surv) + ' de Sangue de bônus.' : ' pontos.')]); continue;
+        }
+        // confronto direto: quem venceu mais vezes (com poucos jogadores, os mesmos dois se encontram de novo)
+        const lo = Math.min(pr[0].pid, pr[1].pid), hi = Math.max(pr[0].pid, pr[1].pid), key = lo + '-' + hi; this.h2n[key] = (this.h2n[key] || 0) + (w ? w.pid === lo ? 1 : -1 : 0); this.h2h[key] = this.h2n[key] > 0 ? lo : this.h2n[key] < 0 ? hi : -1;
+        if (w) this.log([{ p: w.pid }, ' venceu ', { p: l.pid }, ': +' + ECON.pts.win + ' pontos e +' + (w.eco.fix + w.eco.surv) + ' de Sangue de bônus.']);
+        else this.log([{ p: pr[0].pid }, ' e ', { p: pr[1].pid }, ' empataram: +' + ECON.pts.draw + ' ponto para cada.']);
       }
       for (const p of this.slots) { p.pts += p.eco.pts; p.pvp += p.gain; p.blood += p.gain; p.bloodTotal += p.gain; }
       if (this.opts.donation) { this.compensate(); for (const p of this.slots) p.eco.comp = p.comp; }
-      B.arenas.forEach(a => a.sides.forEach((S, i) => this.objResult(this.slots[S.pid], a, i)));
+      B.arenas.forEach(a => a.sides.forEach((S, i) => { if (S.pid >= 0) this.objResult(this.slots[S.pid], a, i); }));
     } else if (s.t === 'bonus') {
       let best = null;
       for (const p of this.slots) { p.gain = p.kills; p.blood += p.gain; p.bloodTotal += p.gain; if (!best || p.gain > best.gain) best = p; }
       this.log([pveInfo(this.pveOf(this.step)).n + ': fim. Melhor resultado: ', { p: best.pid }, ' com +' + best.gain + ' de Sangue.']);
     } else {
-      const W = [], L = [];
+      const M = this.br.rounds[s.r], K = this.br.cons[s.r - 1] || [], con = this.opts.consol, res = { m: [M.map(pr => pr[0]), []], c: [K.map(pr => pr[0]), []] };
       B.arenas.forEach((a, i) => {
         const m = this.mu[i], pr = m.p; let wi = a.winner;
         if (wi < 0) wi = this.br.seeds.indexOf(pr[0]) < this.br.seeds.indexOf(pr[1]) ? 0 : 1;
-        const w = this.slots[pr[wi]], l = this.slots[pr[1 - wi]]; m.w = w.pid; W.push(w.pid); L.push(l.pid);
-        if (m.k === 'q') { l.out = true; if (!this.opts.consol) { l.elim = true; l.place = 5; } }
-        else if (m.k === 's') { l.out = true; if (!this.opts.consol) { l.elim = true; l.place = 3; } }
+        const w = this.slots[pr[wi]], l = this.slots[pr[1 - wi]]; m.w = w.pid;
+        const o = m.k === 'c' ? res.c : m.k[0] === 't' ? null : res.m; if (o) { o[0][m.j] = w.pid; o[1][m.j] = l.pid; }
+        if (m.k === 'q') { l.out = true; if (!con) { l.elim = true; l.place = 5; } }
+        else if (m.k === 's') { l.out = true; if (!con) { l.elim = true; l.place = 3; } }
         else { const n = m.k === 'f' ? 1 : m.k === 'c' ? 0 : +m.k.slice(1); if (n) { w.place = n; l.place = n + 1; if (n > 1) w.elim = true; l.elim = l.out = true; } }
         this.log([{ p: w.pid }, m.k === 'q' || m.k === 's' ? ' eliminou ' : ' venceu ', { p: l.pid }, m.k === 'q' || m.k === 's' ? ' da briga pelo título!' : ' (' + m.lab + ').']);
       });
-      const two = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; }, K = this.opts.consol;
-      if (s.r === 0) { this.br.rounds.push(two(W)); this.br.cons.push(K ? two(L) : []); }
-      else if (s.r === 1) { this.br.rounds.push([W.slice(0, 2)]); this.br.cons.push(K ? [L.slice(0, 2), W.slice(2, 4), L.slice(2, 4)] : []); }
+      // pares da próxima fase; quem não tem com quem disputar o lugar já fica com ele
+      const two = (a, n) => { const o = []; for (let i = 0; i < n; i += 2) o.push([a[i], a[i + 1]].filter(q => q !== undefined)); return o; }, solo = (pr, n) => { if (pr.length === 1) { const p = this.slots[pr[0]]; p.place = n; p.elim = p.out = true; return []; } return pr; };
+      const [W, L] = res.m, [CW, CL] = res.c;
+      if (s.r === 0) { this.br.rounds.push(two(W, 4)); const q = con ? two(L, 4) : []; this.br.cons.push(q.flat().length === 1 ? q.map(pr => solo(pr, 5)) : q); }
+      else if (s.r === 1) { this.br.rounds.push(two(W, 2)); this.br.cons.push(con ? [two(L, 2)[0], two(CW, 2)[0], two(CL, 2)[0]].map((pr, i) => solo(pr, 3 + i * 2)) : []); }
       else this.champion = W[0];
     }
     steal('blood');
@@ -1088,10 +1239,17 @@ class Game {
   }
   update(now) {
     this.now = now;
+    if (this.phase === 'lobby') { for (const p of this.slots) if (p && p.off && now - p.offAt > LOBBY.off) { this.slots[p.pid] = null; this.dirty = true; this.emit({ t: 'note', m: p.name + ' não voltou, e a vaga foi liberada.' }); } }
+    else if (this.phase === 'loading') {
+      if (!this.go && this.slots.every(p => p.ld)) { this.go = now + (this.lob && this.lob.online ? LOBBY.count : 0); this.dirty = true; this.lastEmit = 0; }
+      if (this.go ? now >= this.go : false) this.begin(now);
+      else if (!this.go && now >= this.deadline) { const q = this.slots.filter(p => !p.ld).map(p => p.name).join(', '); this.abort(q + ' não conseguiu carregar a tempo. Confirme novamente que está pronto.'); }
+    }
     if (this.phase === 'prep') {
+      const wait = this.slots.some(p => p.grace); for (const p of this.slots) if (p.grace && (now >= p.grace || now >= this.deadline)) { p.grace = 0; if (p.away) { this.botThink(p); this.dirty = true; } }
       const humans = this.slots.filter(p => !p.bot && !p.elim && !p.gone);
       const allReady = humans.length > 0 && humans.every(p => p.ready);
-      if (allReady && this.deadline - now > 3000) { this.deadline = now + 3000; this.dirty = true; }
+      if (allReady && !wait && this.deadline - now > 3000) { this.deadline = now + 3000; this.dirty = true; }
       if (now >= this.deadline) this.startBattle(now);
     } else if (this.phase === 'battle') {
       this.bAcc += Math.min(30, (now - this.bLast) / 1000) * this.speed; this.bLast = now;
@@ -1105,14 +1263,15 @@ class Game {
     if (this.dirty && now - this.lastEmit > 120) { this.dirty = false; this.lastEmit = now; this.emit({ t: 'state', s: this.pub(now) }); }
   }
   pub(now) {
-    const rk = this.phase === 'lobby' ? [] : this.ranking();
-    return { phase: this.phase, step: this.step, left: Math.max(0, this.deadline - now), speed: this.speed, champion: this.champion, opts: this.opts, mu: this.mu, br: this.br,
+    const rk = this.phase === 'lobby' || this.phase === 'loading' ? [] : this.ranking();
+    return { phase: this.phase, step: this.step, left: Math.max(0, this.deadline - now), speed: this.speed, champion: this.champion, opts: this.opts, mu: this.mu, br: this.br, f0: this.f0, leader: this.leader,
+      lob: this.lob, block: this.phase === 'lobby' ? this.blocks() : [], go: this.go ? Math.max(1, this.go - now) : 0,
       mod: this.modOf(this.step), pve: this.pveOf(this.step), objOpen: this.objOpen(), merchOpen: this.merchOpen(),
-      players: this.slots.map(p => p && ({ pid: p.pid, name: p.name, color: p.color, faction: p.faction, bot: p.bot, gold: p.gold, blood: p.blood, bloodTotal: p.bloodTotal, pts: p.pts, pvp: p.pvp, rank: rk.indexOf(p.pid) + 1,
+      players: this.slots.map(p => p && ({ pid: p.pid, name: p.name, color: p.color, col: p.col, pick: p.pick, jo: p.jo, off: p.off, syn: p.syn, ld: p.ld, faction: p.faction, bot: p.bot, gold: p.gold, blood: p.blood, bloodTotal: p.bloodTotal, pts: p.pts, pvp: p.pvp, rank: rk.indexOf(p.pid) + 1,
         squads: p.squads, cells: p.cells, hero: p.hero, upg: p.upg, champs: p.champs, gain: p.gain, kills: p.kills, comp: p.comp, eco: p.eco, elim: p.elim, out: p.out, place: p.place, ready: p.ready, wins: p.wins, petUsed: !!p.petUsed, army: armyPts(p), canUndo: p.hist.length > 0,
         order: p.order, obj: p.obj, objRes: p.objRes, merc: p.merc, away: p.away, gone: p.gone })) };
   }
 }
 
-root.Core = { armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
+root.Core = { VERSAO: '0.12', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
 })(typeof window !== 'undefined' ? window : globalThis);
