@@ -83,7 +83,7 @@ T('objetivos: critérios e pagamento único', () => {
   const g = novo(); const i = humano(g); g.start(0); g.apply(i, { type: 'obj', k: 'resist' }); assert.equal(g.slots[i].obj, ''); ate(g, 4); g.apply(i, { type: 'obj', k: 'mestre' }); g.apply(i, { type: 'obj', k: 'x' }); assert.equal(g.slots[i].obj, 'mestre');
   const S = own0 => ({ own0, lost: 0, used: false }), p = { pid: i, obj: '', objRes: '', blood: 0, bloodTotal: 0 }; const R = (obj, won, viv, S0, S1, t = 20) => { Object.assign(p, { obj, objRes: '', blood: 0 }); g.objResult(p, { sides: [S0, S1], winner: won, survivors: () => viv, t, furyT: 35 }, 0); const b = p.blood; g.objResult(p, { sides: [S0, S1], winner: won, survivors: () => viv, t, furyT: 35 }, 0); assert.equal(p.blood, b); return b; };
   assert.equal(R('resist', 0, 40, S(100), S(100)), 40); assert.equal(R('resist', 0, 39, S(100), S(100)), 0); assert.equal(R('resist', 1, 90, S(100), S(100)), 0); assert.equal(R('resist', 0, 0, S(0), S(100)), 0);
-  assert.equal(R('ultima', 1, 0, S(100), { own0: 100, lost: 70 }), 40); assert.equal(R('ultima', 0, 0, S(100), { own0: 100, lost: 100 }), 0); assert.equal(R('decis', 0, 0, S(100), { own0: 100, lost: 90 }), 50); assert.equal(R('decis', 0, 0, S(100), { own0: 100, lost: 100 }, 36), 0);
+  assert.equal(R('ultima', 1, 0, S(100), { own0: 100, lost: 40 }), 40); assert.equal(R('ultima', 1, 0, S(100), { own0: 100, lost: 39 }), 0); assert.equal(R('ultima', 0, 0, S(100), { own0: 100, lost: 100 }), 0); assert.equal(R('decis', 0, 0, S(100), { own0: 100, lost: 90 }), 50); assert.equal(R('decis', 0, 0, S(100), { own0: 100, lost: 100 }, 36), 0);
   assert.equal(R('mestre', 0, 0, S(100), S(100)), 50); assert.equal(R('mestre', 0, 0, { own0: 100, used: true }, S(100)), 0);
 });
 T('mercador: desligado por padrão, 1 compra, só Ouro, desfaz, vale 1 luta', () => {
@@ -116,5 +116,10 @@ T('quem foi eliminado sai sem virar bot; consolação continua com bot', () => {
 T('eventos bônus: iguais para todos, variantes desligam', () => { const v = {}; for (let s = 0; s < 80; s++) { const g = novo({}, s); g.start(0); v[g.pves[1].k] = v[g.pves[2].k + '2'] = 1; assert.notEqual(g.pves[1].k, g.pves[2].k); const h = novo({ pve: false }, s); h.start(0); assert.equal(h.pves[2].k, 'campo'); } assert.deepEqual(Object.keys(v).sort(), ['campo', 'campo2', 'chefe2', 'mortos', 'mortos2']); });
 T('extremos: exército vazio, só curandeiros, só artilharia, dois "Proteger retaguarda"', () => {
   for (const [a, b] of [[exer('ferro', {}), exer('verde', { dria: 2 }, { pid: 1 })], [exer('ferro', { cler: 5 }), exer('verde', { drui: 5 }, { pid: 1 })], [exer('ferro', { bali: 3 }), exer('ferro', { bali: 3 }, { pid: 1 })], [exer('ferro', { cour: 3, best: 3, bali: 1 }, { order: 'prot' }), exer('palida', { golem: 2, osso: 3 }, { pid: 1, order: 'prot' })]]) { const A = arena({}, a, b); let k = 0; while (!A.done && k++ < 3000) A.step(C.DT); assert(A.done && A.t < 60, 't=' + A.t); }
+});
+T('Miguel trava por 2s e deixa lento por mais 2s', () => {
+  const A = arena({}, exer('ferro', { bali: 1 }), exer('ferro', { bali: 1 }, { pid: 1, hero: 'axe' })); for (let i = 0; i < 20; i++) A.step(C.DT);
+  const e = A.units.find(u => u.side === 1), t0 = A.t; let trava = 0, lento = 0; A.cast(0, e.x, e.z); while (e.stun > 0 || e.slow > 0) { A.step(C.DT); if (e.stun > 0) trava = A.t - t0; if (e.slow > 0) lento = A.t - t0; }
+  assert(Math.abs(trava - 2) < .11 && Math.abs(lento - 4) < .16, trava + ' ' + lento);
 });
 console.log(n + ' testes passaram');

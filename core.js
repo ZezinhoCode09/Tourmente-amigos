@@ -81,7 +81,7 @@ const PVE = { bonus1: ['campo', 'mortos'], bonus2: ['campo', 'mortos', 'chefe'] 
 // Objetivos secundários: 1 escolha por partida, na preparação da rodada indicada
 const OBJ = { round: 4, list: {
   resist: { n: 'Resistência', d: 'Vencer com pelo menos 40% do valor do exército vivo em campo.', v: 40, x: .4 },
-  ultima: { n: 'Última resistência', d: 'Perder, mas eliminar pelo menos 70% do exército rival.', v: 40, x: .7 },
+  ultima: { n: 'Última resistência', d: 'Perder, mas eliminar pelo menos 40% do exército rival.', v: 40, x: .4 },
   decis: { n: 'Confronto decisivo', d: 'Eliminar 90% do exército rival antes de a Fúria começar.', v: 50, x: .9 },
   mestre: { n: 'Mestre da estratégia', d: 'Vencer sem usar o poder do herói.', v: 50 },
 } };
@@ -268,7 +268,7 @@ const NCELLS = GRID.cols * GRID.rows;
 const HEROES = {
   miguel: { n: 'Miguel Jackinho Travesso', sp: 'Travadinha', area: 5, d: 'Você escolhe uma área de 5×5 quadrados: um gritinho trava os inimigos ali por 2s e depois eles atacam 25% mais devagar por mais 2s.' },
   igor: { n: 'I.G.O.R', full: 'Issac Gamote Otavius Roka', sp: 'Trambicagem', area: 0, d: 'Vale para o mapa todo. Tira 1 de 4 cartas: tropa básica extra; +12% de ataque ou vida por 6s; rouba 10% do ouro do inimigo (mín. 15); ou rouba 3% do Sangue dele depois da luta (mín. 30, máx. 150). Petlove: 1 vez por partida, por 180 de Sangue, invoca 2 dos seus bichos por 15s.' },
-  axe: { n: 'Axé Rosa', sp: 'Welcome to the web world', area: 4, d: 'Você escolhe uma área de 4×4 quadrados: durante 5s caem 2 códigos por inimigo ali (mín. 10, máx. 24), 8 de dano cada (12 depois da 5ª rodada).' },
+  axe: { n: 'Axé Rosa', sp: 'Welcome to the web world', area: 4, d: 'Você escolhe uma área de 4×4 quadrados: durante 5s caem 2 códigos por inimigo ali (mín. 10, máx. 24), 28 de dano cada (42 depois da 5ª rodada).' },
 };
 // Herói não luta: fica na beira da arena e solta o poder 1 vez por luta.
 const SQ = 3; // tamanho de um quadrado em metros (igual à grade de construção)
@@ -670,7 +670,7 @@ class Arena {
     const h = S.hero, O = this.sides[1 - si], H = HEROES[h];
     const [cx, cz] = areaCenter(h, x, z, this.plat), half = H.area * SQ / 2;
     if (h === 'miguel') {
-      for (const e of this.inArea(si, cx, cz, half)) { e.stun = Math.max(e.stun, 2); e.slow = 4; }
+      for (const e of this.inArea(si, cx, cz, half)) { e.stun = Math.max(e.stun, 2); e.slow = 2; }
       this.ev.push({ k: 'spell', h, x: cx, z: cz, half, pid: S.pid, side: si });
     } else if (h === 'igor') {
       let card = Math.floor(this.rng() * 4), txt = '';
@@ -692,7 +692,7 @@ class Arena {
       this.ev.push({ k: 'spell', h, x: ax, z: az, card, txt, pid: S.pid, side: si });
     } else if (h === 'axe') {
       const n = this.inArea(si, cx, cz, half).length;
-      S.web = 5; S.wx = cx; S.wz = cz; S.whalf = half; S.wleft = Math.min(24, Math.max(10, n * 2)); S.wdmg = this.late ? 12 : 8; S.wacc = 0;
+      S.web = 5; S.wx = cx; S.wz = cz; S.whalf = half; S.wleft = Math.min(24, Math.max(10, n * 2)); S.wdmg = this.late ? 42 : 28; S.wacc = 0;
       this.ev.push({ k: 'spell', h, x: cx, z: cz, half, pid: S.pid, side: si });
     }
     return true;
@@ -1273,5 +1273,5 @@ class Game {
   }
 }
 
-root.Core = { VERSAO: '0.12', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
+root.Core = { VERSAO: '0.12.1', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
 })(typeof window !== 'undefined' ? window : globalThis);
