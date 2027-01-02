@@ -1779,13 +1779,15 @@ $('speedTop').onclick = () => { if (game && mode === 'solo') { game.speed = game
 // ---------- online: a rede fica em rede.js ----------
 function netFail(e) {
   const t = e && e.type; let b = 'Não consegui conectar. ' + (inFrame ? 'Dentro do Claude o online fica bloqueado: abra a versão hospedada do jogo.' : 'Confira sua internet e tente de novo.');
-  if (t === 'peer-unavailable') b = 'Sala não encontrada. Confira o código e se a sala ainda está aberta.';
+  if (t === 'peer-unavailable') b = 'Não existe sala aberta com esse código. Confira as 4 letras e peça ao líder para deixar a aba do jogo aberta. Se ele fechou ou recarregou a página, o código mudou.';
+  else if (t === 'sem-ligacao') b = 'A sala existe, mas não consegui ligar o seu computador ao do líder. Peça para ele deixar a aba do jogo na tela e tente de novo. Se repetir, troque a rede de um dos dois (por exemplo, use a internet do celular) ou desligue a VPN.';
+  else if (t === 'sem-servidor' || t === 'network' || t === 'server-error' || t === 'socket-error') b = 'Não consegui falar com o servidor que junta as salas. Confira sua internet e tente de novo em um minuto.' + (inFrame ? ' Dentro do Claude o online fica bloqueado: abra a versão hospedada do jogo.' : '');
   oMsg(''); showMsg('Conexão', b);
 }
 const oMsg = t => { $('oMsg').textContent = t; $('host').disabled = $('join').disabled = !!t; };
 const net = window.Rede({
   game: () => game, setGame: g => { game = g; }, handle, me: () => me, setMe: p => { me = p; }, view: () => V, battle: () => battle, hello: () => ({ name: myName(), f: my.faction, h: my.hero }), fail: netFail, info: (t, b) => { oMsg(''); showMsg(t, b); },
-  mode(m, code) { if (m === 'entrando') { oMsg('Entrando na sala ' + code + '…'); return; } oMsg(''); if (m === 'menu') { if (mode !== 'menu') toMenu(); return; } mode = m; $('rcode').textContent = code; if (m === 'client') { me = V ? me : -1; } },
+  mode(m, code) { if (m === 'achou') { oMsg('Achei a sala ' + code + '. Ligando os computadores…'); return; } if (m === 'entrando') { oMsg('Entrando na sala ' + code + '…'); return; } oMsg(''); if (m === 'menu') { if (mode !== 'menu') toMenu(); return; } mode = m; $('rcode').textContent = code; if (m === 'client') { me = V ? me : -1; } },
   lost(gone) { if (V && V.phase !== 'lobby' && V.phase !== 'loading') banner(gone ? 'O líder saiu' : 'Conexão caiu', gone ? 'Passando a liderança…' : 'Tentando voltar…'); toast(gone ? 'O líder saiu. Passando a liderança para outro jogador…' : 'A conexão caiu. Tentando voltar…', 1); },
 });
 function renderOnline() { put($('hHum'), stepHTML('hh', hHum, hBots ? 1 : 2, 8 - hBots)); put($('hBots'), stepHTML('hb', hBots, hHum < 2 ? 1 : 0, 8 - hHum)); }
