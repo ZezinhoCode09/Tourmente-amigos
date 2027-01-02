@@ -128,4 +128,35 @@ T('entrada em campo: 140 por lado, na ordem dos quadrados, campeão sem privilé
   const nomes = [...us.map(u => u.s.name), ...S.reserve.slice().reverse().map(t => t.s.name)], sq = nomes.indexOf(C.CHAMP.cacr.n); assert.equal(sq, 16, 'campeão da 3ª linha da frente entra depois de 2 batalhões'); assert(S.reserve.some(t => t.s.name === C.CHAMP.merc.n), 'campeão no fundo espera como reforço');
   const r = S.reserve[S.reserve.length - 1], n = S.reserve.length; A.dmg(us[0], 1e6, A.units.find(u => u.side === 1)); assert.equal(S.reserve.length, n - 1); const novo = A.units[A.units.length - 1]; assert.equal(novo.s, r.s); assert(Math.abs(novo.x) > A.plat.hx - 2, 'entra pelo fundo');
 });
+// ---------- Maré Primordial ----------
+const champ = (p, k, n = 1) => { for (let i = 0; i < n; i++) { const c = C.autoCell(p, C.CHAMP[k]); p.cells[c] = 'c:' + k; p.champs[k] = (p.champs[k] || 0) + 1; } return p; };
+const roda = (A, s, f) => { for (let i = 0; i < s * 20 && !A.done; i++) { A.step(C.DT); if (f && f(A) === true) return true; } return false; };
+T('Maré: 5 tropas, 4 campeões e 3 melhorias; cada facção só compra os seus campeões', () => {
+  const f = C.FACTIONS.mare; assert.deepEqual([f.squads.length, f.upg.length, C.CHAMPS.filter(c => c.fac === 'mare').length], [5, 3, 4]);
+  for (const k of [...f.squads.map(q => q.k), ...C.CHAMPS.map(c => c.k)]) assert(C.ROLES[k], k); const ks = Object.values(C.FACTIONS).flatMap(x => x.squads.map(q => q.k)).concat(C.CHAMPS.map(c => c.k)); assert.equal(new Set(ks).size, ks.length, 'chaves repetidas');
+});
+T('Sapagob: salta 1 vez e só em Avanço agressivo', () => {
+  for (const order of ['agr', 'form']) { const A = arena({}, exer('mare', { sapo: 2 }, { order }), exer('ferro', { bali: 2 }, { pid: 1 })), n = new Map(); roda(A, 20, () => { for (const u of A.units) if (u.s.leap && u.lp > 0) { const q = n.get(u.id) || [u.x, u.z, 0]; q[2] = Math.max(q[2], Math.hypot(u.x - q[0], u.z - q[1])); n.set(u.id, q); } });
+    if (order === 'form') assert.equal(n.size, 0); else { assert(n.size > 0); for (const q of n.values()) assert(q[2] <= C.MARE.leap.dist + .6, 'saltou ' + q[2]); } }
+});
+T('medo do Cachalote: 1 vez, até 6 alvos, 1 s; depois 3 s de resistência', () => {
+  const A = arena({}, champ(exer('mare', {}), 'cach'), exer('cinza', { saq: 3 }, { pid: 1 })); let ev = 0, mx = 0; roda(A, 30, () => { ev += A.ev.filter(e => e.k === 'sp').length; A.ev.length = 0; mx = Math.max(mx, A.units.filter(u => u.fear > 0).length); for (const u of A.units) if (u.fear > 0) assert(u.rc >= u.fear + 2.9); }); assert.equal(ev, 1); assert(mx > 0 && mx <= 6, 'assustou ' + mx);
+  const u = A.units.find(x => !x.dead) || A.units[0]; u.rc = 0; assert(A.control(u, 1)); assert(!A.control(u, 1)); u.rc = 0; u.s = Object.assign({}, u.s, { boss: 1 }); assert(!A.control(u, 1), 'chefe não se assusta');
+});
+T('Naga: onda fere em faixa, empurra no máximo 4, lentidão não soma e ninguém sai da arena', () => {
+  const A = arena({}, champ(exer('mare', {}), 'naga', 2), exer('cinza', { saq: 4 }, { pid: 1 })); let viu = 0; roda(A, 40, () => { viu = Math.max(viu, A.units.filter(u => u.push > 0).length); for (const u of A.units) { assert(Math.abs(u.x) <= A.plat.hx && Math.abs(u.z) <= A.plat.hz); if (u.mslow > 0) assert(u.mslowK === .8); } }); assert(viu > 0 && viu <= 8);
+});
+T('Peixe-Diabo enfraquece até 4 sem acumular; Sacerdote cura até 4 por vez', () => {
+  const A = arena({}, champ(exer('mare', { casc: 3 }), 'diab'), exer('cinza', { saq: 4 }, { pid: 1 })); let w = 0; roda(A, 30, () => { w = Math.max(w, A.units.filter(u => u.weak > 0).length); for (const u of A.units) if (u.weak > 0) assert.equal(u.weakK, .85); }); assert(w > 0 && w <= 4, 'fracos ' + w);
+  const B = arena({}, champ(exer('mare', { casc: 3 }), 'sace'), exer('ferro', { bali: 1 }, { pid: 1 })), us = B.units.filter(u => u.side === 0); for (const u of us) { u.x = 10 + u.id * .1; u.z = u.id * .1; u.hp = u.max * .5; } B.units.find(u => u.s.healN).hcd = .01; B.ev.length = 0; B.step(C.DT); assert.equal(B.ev.filter(e => e.k === 'heal').length, 4);
+});
+T('casco, cardume e piranhas mexem só no ataque básico', () => {
+  const A = arena({}, exer('mare', { casc: 2 }), exer('ferro', { best: 1 }, { pid: 1 })), t = A.units[0], tira = (...a) => { const h = t.hp; A.dmg(t, 100, null, ...a); return Math.round((h - t.hp) * 100) / 100; };
+  assert.deepEqual([tira(), tira(1), tira(2)], [100, 100, 85]); t.s = Object.assign({}, t.s, { cdm: 1 }); t.cdN = 2; const k = C.MARE.cardume.k; assert.deepEqual([tira(), tira(1), tira(2)], [100, Math.round(k * 1e4) / 100, Math.round(85 * k * 100) / 100]); t.cdN = 1; assert.equal(tira(1), 100);
+  const p = champ(exer('mare', {}), 'naga'); p.upg = ['m1', 'm2', 'm3']; const B = arena({}, p); const n = B.units.find(u => u.s.wave); assert(n.s.pir && n.s.cdm, 'melhoria vale para o campeão'); const q = champ(exer('mare', {}), 'sace'); q.upg = ['m3']; assert.equal(arena({}, q).units.find(u => u.s.healN).s.heal[0], 65 * C.MARE.bencao); assert.equal(C.CHAMP.sace.u.heal[0], 65);
+});
+T('Maré: mesma semente dá a mesma luta no anfitrião e no cliente', () => {
+  const p = champ(champ(champ(champ(exer('mare', { sapo: 3, cusp: 2, trai: 2, casc: 1, xmar: 1 }, { order: 'agr' }), 'cach'), 'diab'), 'sace'), 'naga'); p.upg = ['m1', 'm2', 'm3']; const q = champ(exer('mare', { sapo: 2, trai: 3, cusp: 3 }, { pid: 1, hero: 'axe' }), 'naga', 2);
+  const spec = { seed: 99, arenas: [{ plat: 8, final: true, sides: [Object.assign(p, { auto: true }), Object.assign(q, { auto: true })] }] }, fim = () => { const B = new C.Battle(JSON.parse(JSON.stringify(spec))); while (!B.done) B.step(C.DT); const A = B.arenas[0]; return JSON.stringify([A.winner, A.t, A.units.map(u => [u.s.name, u.x, u.z, u.hp])]); }; assert.equal(fim(), fim());
+});
 console.log(n + ' testes passaram');

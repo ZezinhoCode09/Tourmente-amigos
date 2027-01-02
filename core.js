@@ -61,6 +61,16 @@ const ROLES = {
   merc: ['inf'], cacr: ['arq'], pala: ['tan', 'cur'], cata: ['art'], grif: ['cav'], colo: ['tan'],
   xama: ['sup', 'arq'], chef: ['inf', 'sup'], serp: ['arq'], tita: ['tan', 'inf'], ritu: ['sup'], lich: ['sup', 'art'],
   abom: ['tan', 'inf'], drag: ['arq', 'art'], fada: ['cur', 'sup'], cent: ['arq', 'cav'], urso: ['tan', 'inf'], anci: ['tan', 'cur'],
+  sapo: ['inf'], cusp: ['arq'], trai: ['cav', 'ass'], casc: ['tan'], xmar: ['cur', 'sup'],
+  cach: ['tan', 'inf'], diab: ['sup', 'arq'], sace: ['cur', 'sup'], naga: ['inf', 'tan'],
+};
+// Maré Primordial. O documento da facção mede em células: aqui 1 célula = 1,5 m de alcance e raio; o salto anda 1 quadrado da grade (3 m)
+const MARE = {
+  resist: 3,                                            // segundos sem novo medo, atordoamento do jato ou empurrão depois que o anterior acaba
+  leap: { dist: 3, t: .3 },                             // Sapagob: salto único em Avanço agressivo
+  piranha: { n: 3, k: 1.35 },                           // 3 da Maré batendo no mesmo alvo: mais dano básico
+  cardume: { n: 2, r: 3, k: .73 },                       // 2 aliados da Maré em volta: menos dano básico recebido
+  bencao: 1.5,                                          // curas da Maré
 };
 // Eventos bônus. v = Sangue por abate; as três classes entram com a mesma frequência em todas as hordas
 const HORDES = {
@@ -135,13 +145,13 @@ function defSpell(d) {
 
 const FACTIONS = {
   ferro: { n: 'Legião de Ferro', d: 'Infantaria disciplinada, curandeiras e balistas de longo alcance.', squads: [
-    { k: 'lanc', n: 'Lanceiros', cost: 30, count: 6, u: { hp: 135, dmg: 11, as: 1.1, range: .8, speed: 3, shape: 'inf', size: 1 } },
+    { k: 'lanc', n: 'Lanceiros', cost: 30, count: 6, u: { hp: 128, dmg: 11, as: 1.1, range: .8, speed: 3, shape: 'inf', size: 1 } },
     { k: 'best', n: 'Besteiros', cost: 40, count: 5, u: { hp: 70, dmg: 15, as: 1.5, range: 9, speed: 2.8, shape: 'archer', size: 1, proj: 1 } },
     { k: 'cour', n: 'Couraçados', cost: 90, count: 3, u: { hp: 650, dmg: 30, as: 1.5, range: 1, speed: 3.8, shape: 'beast', size: 1.25 } },
     { k: 'cler', n: 'Clérigas', cost: 60, count: 3, u: { hp: 70, dmg: 6, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [30, 2, 8] } },
     { k: 'bali', n: 'Balistas', cost: 120, count: 1, u: { hp: 320, dmg: 80, as: 3.5, range: 18, speed: 2, shape: 'siege', size: 1, proj: 1, splash: [2.6, .75] } },
   ], upg: [
-    { k: 'f1', n: 'Escudos de Torre', cost: 300, d: 'Corpo a corpo +35% vida', a: s => { if (s.range < 2) s.hp *= 1.35; } },
+    { k: 'f1', n: 'Escudos de Torre', cost: 300, d: 'Corpo a corpo +45% vida', a: s => { if (s.range < 2) s.hp *= 1.45; } },
     { k: 'f2', n: 'Gatilho Rápido', cost: 350, d: 'À distância ataca 40% mais rápido', a: s => { if (s.range >= 2) s.as /= 1.4; } },
     { k: 'f3', n: 'Fé Inabalável', cost: 300, d: 'Curas valem 2x', a: s => { if (s.heal) s.heal = [s.heal[0] * 2, s.heal[1], s.heal[2]]; } },
   ] },
@@ -170,7 +180,7 @@ const FACTIONS = {
   verde: { n: 'Círculo Verde', d: 'Lâminas que ricocheteiam, guardiões com espinhos e druidas que curam.', squads: [
     { k: 'caca', n: 'Caçadoras', cost: 45, count: 4, u: { hp: 158, dmg: 14, as: 1.4, range: 4.5, speed: 3.8, shape: 'inf', size: 1, proj: 1, bounce: [2, .7] } },
     { k: 'dria', n: 'Dríades', cost: 40, count: 4, u: { hp: 92, dmg: 12, as: 1.3, range: 8, speed: 3.2, shape: 'archer', size: 1, proj: 1 } },
-    { k: 'guar', n: 'Guardiões de Casca', cost: 100, count: 2, u: { hp: 1120, dmg: 28, as: 1.6, range: 1.2, speed: 2.4, shape: 'giant', size: 1.6, thorns: .25 } },
+    { k: 'guar', n: 'Guardiões de Casca', cost: 100, count: 2, u: { hp: 1170, dmg: 28, as: 1.6, range: 1.2, speed: 2.4, shape: 'giant', size: 1.6, thorns: .25 } },
     { k: 'drui', n: 'Druidas', cost: 65, count: 3, u: { hp: 90, dmg: 7, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [28, 2.2, 8] } },
     { k: 'mari', n: 'Mariposas Gigantes', cost: 110, count: 2, u: { hp: 420, dmg: 26, as: 1.6, range: 6, speed: 4, shape: 'flyer', size: 1.3, proj: 1, bounce: [3, .75], fly: 1 } },
   ], upg: [
@@ -178,9 +188,21 @@ const FACTIONS = {
     { k: 'v2', n: 'Pontaria Silvestre', cost: 400, d: 'À distância +2 alcance e +15% dano', a: s => { if (s.range >= 2) { s.range += 2; s.dmg *= 1.15; } } },
     { k: 'v3', n: 'Espinhos Maiores', cost: 250, d: 'Corpo a corpo reflete +20% do dano', a: s => { if (s.range < 2) s.thorns = (s.thorns || 0) + .2; } },
   ] },
+  mare: { n: 'Maré Primordial', d: 'Povos dos rios e do oceano: flanco veloz, jatos que atordoam, cascos duros e cura.', squads: [
+    { k: 'sapo', n: 'Lanceiros Sapagob', cost: 30, count: 6, u: { hp: 115, dmg: 10, as: 1, range: .8, speed: 3.3, shape: 'inf', size: .95, leap: 1 } },
+    { k: 'cusp', n: 'Peixes Cuspidores', cost: 55, count: 5, u: { hp: 105, dmg: 16, as: 1.2, range: 7.5, speed: 2.8, shape: 'archer', size: 1, proj: 1, jet: [.08, .5] } },
+    { k: 'trai', n: 'Traíras de Guerra', cost: 100, count: 3, u: { hp: 290, dmg: 32, as: .85, range: .9, speed: 5.2, shape: 'beast', size: 1.15, amb: 1.15 } },
+    { k: 'casc', n: 'Guardiões Cascudos', cost: 100, count: 2, u: { hp: 1150, dmg: 35, as: 1.5, range: 1.2, speed: 2.2, shape: 'giant', size: 1.6, armorR: .15 } },
+    { k: 'xmar', n: 'Xamãs das Marés', cost: 65, count: 3, u: { hp: 90, dmg: 8, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [30, 2, 7.5] } },
+  ], upg: [
+    { k: 'm1', n: 'Ataque das Piranhas', cost: 300, all: 1, d: MARE.piranha.n + ' da Maré no mesmo alvo: +' + Math.round(MARE.piranha.k * 100 - 100) + '% de dano', a: s => { s.pir = 1; } },
+    { k: 'm2', n: 'Formação de Cardume', cost: 300, all: 1, d: 'Com 2 aliados da Maré por perto: ' + Math.round(100 - MARE.cardume.k * 100) + '% menos dano de ataques', a: s => { s.cdm = 1; } },
+    { k: 'm3', n: 'Bênção das Marés', cost: 300, all: 1, d: 'Xamãs e Sacerdotes curam ' + Math.round(MARE.bencao * 100 - 100) + '% a mais', a: s => { if (s.heal) s.heal = [s.heal[0] * MARE.bencao, s.heal[1], s.heal[2]]; } },
+  ] },
 };
-const UPG = {};
+const UPG = {}; // all = vale também para os campeões da facção
 for (const f of Object.values(FACTIONS)) for (const u of f.upg) UPG[u.k] = u;
+for (const q of FACTIONS.mare.squads) q.u.mare = 1;
 
 // Campeões do torneio final, comprados com Sangue.
 const CHAMPS = [
@@ -189,24 +211,29 @@ const CHAMPS = [
   { k: 'cacr', n: 'Caçadores de Recompensa', cost: 150, count: 3, u: { hp: 200, dmg: 22, as: 1.4, range: 10, speed: 3, shape: 'archer', size: 1.05, proj: 1, crit: [.1, 2] } },
   // Legião de Ferro
   { k: 'pala', fac: 'ferro', n: 'Paladino Grão-Mestre', cost: 275, count: 1, u: { hp: 1500, dmg: 30, as: 1.2, range: 1, speed: 3.2, shape: 'inf', size: 1.5, armor: .1, heal: [55, 1.6, 7] } },
-  { k: 'cata', fac: 'ferro', n: 'Catapulta Rubra', cost: 400, count: 1, u: { hp: 320, dmg: 88, as: 4, range: 22, speed: 1.6, shape: 'siege', size: 1.3, proj: 1, splash: [3.5, .7] } },
+  { k: 'cata', fac: 'ferro', n: 'Catapulta Rubra', cost: 390, count: 1, u: { hp: 320, dmg: 88, as: 4, range: 22, speed: 1.6, shape: 'siege', size: 1.3, proj: 1, splash: [3.5, .7] } },
   { k: 'grif', fac: 'ferro', n: 'Grifos Reais', cost: 500, count: 2, u: { hp: 1200, dmg: 55, as: 1.2, range: 1.2, speed: 5, shape: 'flyer', size: 1.6, fly: 1, crit: [.2, 2] } },
   { k: 'colo', fac: 'ferro', n: 'Colosso de Aço', cost: 700, count: 1, u: { hp: 5700, dmg: 45, as: 1, range: 1.4, speed: 1.8, shape: 'siege', size: 2.4, armor: .15 } },
   // Clã Cinzento
   { k: 'xama', fac: 'cinza', n: 'Grande Xamã', cost: 300, count: 1, u: { hp: 580, dmg: 20, as: 1.6, range: 7, speed: 2.6, shape: 'caster', size: 1.3, proj: 1, bounce: [4, .75], aura: { as: .15 } } },
-  { k: 'chef', fac: 'cinza', n: 'Chefe de Guerra', cost: 625, count: 1, u: { hp: 1900, dmg: 60, as: 1.4, range: 1.2, speed: 3.6, shape: 'giant', size: 1.7, splash: [2, .6], aura: { dmg: .1 } } },
-  { k: 'serp', fac: 'cinza', n: 'Serpe do Deserto', cost: 950, count: 1, u: { hp: 2300, dmg: 84, as: 1.8, range: 4, speed: 4, shape: 'flyer', size: 2.2, proj: 1, bounce: [5, .8], fly: 1 } },
-  { k: 'tita', fac: 'cinza', n: 'Titã', cost: 1125, count: 1, u: { hp: 4600, dmg: 92, as: 1.4, range: 1.6, speed: 2.4, shape: 'giant', size: 2.6, splash: [2.2, .6] } },
+  { k: 'chef', fac: 'cinza', n: 'Chefe de Guerra', cost: 600, count: 1, u: { hp: 1900, dmg: 60, as: 1.4, range: 1.2, speed: 3.6, shape: 'giant', size: 1.7, splash: [2, .6], aura: { dmg: .1 } } },
+  { k: 'serp', fac: 'cinza', n: 'Serpe do Deserto', cost: 910, count: 1, u: { hp: 2300, dmg: 84, as: 1.8, range: 4, speed: 4, shape: 'flyer', size: 2.2, proj: 1, bounce: [5, .8], fly: 1 } },
+  { k: 'tita', fac: 'cinza', n: 'Titã', cost: 1075, count: 1, u: { hp: 4600, dmg: 92, as: 1.4, range: 1.6, speed: 2.4, shape: 'giant', size: 2.6, splash: [2.2, .6] } },
   // Corte Pálida
   { k: 'ritu', fac: 'palida', n: 'Ritualista', cost: 200, count: 1, u: { hp: 350, dmg: 14, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1.3, proj: 1, aura: { as: .18 } } },
   { k: 'lich', fac: 'palida', n: 'Lich Ancestral', cost: 400, count: 1, u: { hp: 600, dmg: 55, as: 2, range: 9, speed: 2.4, shape: 'caster', size: 1.4, proj: 1, splash: [2.5, .6], aura: { dmg: .12 } } },
-  { k: 'abom', fac: 'palida', n: 'Abominação', cost: 575, count: 1, u: { hp: 3500, dmg: 55, as: 1.6, range: 1.4, speed: 2.4, shape: 'giant', size: 2.2, splash: [1.8, .4], lifesteal: .2 } },
-  { k: 'drag', fac: 'palida', n: 'Dragão de Ossos', cost: 775, count: 1, u: { hp: 2800, dmg: 85, as: 2, range: 6, speed: 3.6, shape: 'flyer', size: 2.3, proj: 1, splash: [3, .6], fly: 1 } },
+  { k: 'abom', fac: 'palida', n: 'Abominação', cost: 565, count: 1, u: { hp: 3500, dmg: 55, as: 1.6, range: 1.4, speed: 2.4, shape: 'giant', size: 2.2, splash: [1.8, .4], lifesteal: .2 } },
+  { k: 'drag', fac: 'palida', n: 'Dragão de Ossos', cost: 765, count: 1, u: { hp: 2800, dmg: 85, as: 2, range: 6, speed: 3.6, shape: 'flyer', size: 2.3, proj: 1, splash: [3, .6], fly: 1 } },
   // Círculo Verde
-  { k: 'fada', fac: 'verde', n: 'Rainha das Fadas', cost: 350, count: 1, u: { hp: 820, dmg: 24, as: 1.3, range: 6, speed: 4, shape: 'flyer', size: 1.2, proj: 1, fly: 1, evade: .25, heal: [70, 1.2, 9] } },
-  { k: 'cent', fac: 'verde', n: 'Centauras Arqueiras', cost: 525, count: 2, u: { hp: 740, dmg: 35, as: 1.3, range: 10, speed: 4.5, shape: 'beast', size: 1.3, proj: 1, bounce: [2, .7] } },
-  { k: 'urso', fac: 'verde', n: 'Urso Guardião', cost: 650, count: 1, u: { hp: 3500, dmg: 68, as: 1.3, range: 1.2, speed: 3.8, shape: 'beast', size: 2, crit: [.2, 2], thorns: .15 } },
-  { k: 'anci', fac: 'verde', n: 'Ancião da Floresta', cost: 1300, count: 1, u: { hp: 5400, dmg: 80, as: 1.6, range: 1.6, speed: 2, shape: 'giant', size: 2.6, splash: [2.2, .5], thorns: .3, heal: [80, 2, 8] } },
+  { k: 'fada', fac: 'verde', n: 'Rainha das Fadas', cost: 325, count: 1, u: { hp: 820, dmg: 24, as: 1.3, range: 6, speed: 4, shape: 'flyer', size: 1.2, proj: 1, fly: 1, evade: .25, heal: [70, 1.2, 9] } },
+  { k: 'cent', fac: 'verde', n: 'Centauras Arqueiras', cost: 500, count: 2, u: { hp: 740, dmg: 35, as: 1.3, range: 10, speed: 4.5, shape: 'beast', size: 1.3, proj: 1, bounce: [2, .7] } },
+  { k: 'urso', fac: 'verde', n: 'Urso Guardião', cost: 620, count: 1, u: { hp: 3500, dmg: 68, as: 1.3, range: 1.2, speed: 3.8, shape: 'beast', size: 2, crit: [.2, 2], thorns: .15 } },
+  { k: 'anci', fac: 'verde', n: 'Ancião da Floresta', cost: 1275, count: 1, u: { hp: 5400, dmg: 80, as: 1.6, range: 1.6, speed: 2, shape: 'giant', size: 2.6, splash: [2.2, .5], thorns: .3, heal: [80, 2, 8] } },
+  // Maré Primordial
+  { k: 'diab', fac: 'mare', n: 'Peixe-Diabo', cost: 305, count: 1, u: { hp: 1250, dmg: 55, as: 1.4, range: 7.5, speed: 2.6, shape: 'caster', size: 1.5, proj: 1, mare: 1, terror: { cd: 8, k: .85, t: 4, r: 4.5, n: 4 } } },
+  { k: 'sace', fac: 'mare', n: 'Sacerdote do Cardume', cost: 360, count: 1, u: { hp: 1350, dmg: 28, as: 1.6, range: 7.5, speed: 2.4, shape: 'caster', size: 1.6, proj: 1, mare: 1, heal: [65, 3, 7.5], healN: 4 } },
+  { k: 'naga', fac: 'mare', n: 'Naga das Correntes', cost: 555, count: 1, u: { hp: 2600, dmg: 90, as: 1.7, range: 1.9, speed: 3, shape: 'giant', size: 2.1, mare: 1, wave: { cd: 9, dmg: 45, len: 6, w: 1.5, n: 4, push: 1.5, slow: .8, st: 2 } } },
+  { k: 'cach', fac: 'mare', n: 'Cachalote Ancestral', cost: 750, count: 1, u: { hp: 5800, dmg: 85, as: 1.8, range: 1.5, speed: 2, shape: 'giant', size: 2.6, mare: 1, roar: { t: 1, r: 4.5, n: 6 } } },
 ];
 // campeões que um jogador pode comprar: os genéricos e os da própria facção
 const champsFor = fac => CHAMPS.filter(c => !c.fac || c.fac === fac);
@@ -307,7 +334,7 @@ function buildArmy(d) {
   const f = FACTIONS[d.faction], out = [];
   const front = GRID.front - 1.5, back = GRID.front + GRID.cols * GRID.cell + 1.5;
   const cs = {};
-  const champStats = k => cs[k] || (cs[k] = finish(Object.assign({}, CHAMP[k].u, { name: CHAMP[k].n, champ: 1 }), k));
+  const champStats = k => { if (cs[k]) return cs[k]; const s = Object.assign({}, CHAMP[k].u, { name: CHAMP[k].n, champ: 1 }); if (CHAMP[k].fac === d.faction) for (const g of d.upg || []) if (UPG[g] && UPG[g].all) UPG[g].a(s); return cs[k] = finish(s, k); };
   // ordem da grade, igual para campeões e tropas: coluna da frente primeiro e, em cada coluna, de cima para baixo
   const st = {};
   for (const c of Object.keys(d.cells || {}).map(Number).sort((a, b) => (a % GRID.cols) - (b % GRID.cols) || a - b)) {
@@ -369,7 +396,8 @@ class Arena {
   add(t, si, x, z) {
     const S = this.sides[si];
     const u = { id: this.nid++, s: t.s, value: t.value, pid: S.pid, side: si, x, z, px: x, pz: z, hp: t.s.hp, max: t.s.hp,
-      cd: this.rng() * t.s.as, hcd: 1, rt: 0, scd: 3, stun: 0, shield: 0, shT: 0, tgt: null, fx: -S.sign, fz: 0, flash: 0, atk: 0, dead: false, born: this.t, own: t.own ? 1 : 0, fk: 0, fkT: 0, gd: 0, kb: AI.kite, dry: 0, still: 0, free: 0 };
+      cd: this.rng() * t.s.as, hcd: 1, rt: 0, scd: 3, stun: 0, shield: 0, shT: 0, tgt: null, fx: -S.sign, fz: 0, flash: 0, atk: 0, dead: false, born: this.t, own: t.own ? 1 : 0, fk: 0, fkT: 0, gd: 0, kb: AI.kite, dry: 0, still: 0, free: 0,
+      rc: 0, fear: 0, fex: 0, fez: 0, lp: 0, lpd: 0, push: 0, pvx: 0, pvz: 0, weak: 0, pn: 0, cdN: 0, ab: 0, sp: 0, spc: t.s.terror ? t.s.terror.cd : t.s.wave ? t.s.wave.cd : 0 };
     this.units.push(u); S.alive++; return u;
   }
   reinforce(si) {
@@ -388,9 +416,11 @@ class Arena {
     }
     return best;
   }
-  dmg(t, d, src) {
+  // basic: 0 = poder, sangramento ou espinho; 1 = ataque básico de perto; 2 = ataque básico à distância
+  dmg(t, d, src, basic) {
     if (t.dead) return;
     if (t.s.armor) d *= 1 - t.s.armor;
+    if (basic) { if (basic === 2 && t.s.armorR) d *= 1 - t.s.armorR; if (t.s.cdm && t.cdN >= MARE.cardume.n) d *= MARE.cardume.k; }
     const TS = this.sides[t.side]; if (TS && TS.aArm) d *= 1 - TS.aArm;
     if (t.shield > 0) { const a = Math.min(t.shield, d); t.shield -= a; d -= a; }
     t.hp -= d; t.flash = .12;
@@ -408,14 +438,18 @@ class Arena {
     if (t.dead) return;
     if (t.s.evade && this.rng() < t.s.evade) { this.ev.push({ k: 'dodge', x: t.x, z: t.z, fly: t.s.fly }); return; }
     const S = this.sides[u.side]; const s = u.s;
-    let d = s.dmg * mult * (1 + S.aDM) * this.fury * (S.buffAtk > 0 ? 1.12 : 1);
+    let d = s.dmg * mult * (1 + S.aDM) * this.fury * (S.buffAtk > 0 ? 1.12 : 1), bas = s.mel ? 1 : 2;
+    if (s.amb && u.ab === 1) { d *= s.amb; u.ab = 2; }
+    if (s.pir && t.pn >= MARE.piranha.n) d *= MARE.piranha.k;
+    if (u.weak > 0) d *= u.weakK;
     if (s.crit && this.rng() < s.crit[0]) { d *= s.crit[1]; this.ev.push({ k: 'crit', x: t.x, z: t.z, fly: t.s.fly, v: d }); }
     const tx = t.x, tz = t.z;
-    this.dmg(t, d, u);
+    this.dmg(t, d, u, bas);
+    if (s.jet && !t.dead && t.rc <= 0 && this.rng() < s.jet[0] && this.control(t, s.jet[1])) { t.stun = Math.max(t.stun, s.jet[1]); t.jt = s.jet[1]; }
     if (s.stunHit && !t.dead && this.rng() < s.stunHit[0]) t.stun = Math.max(t.stun, s.stunHit[1]);
     if (s.bleed && !t.dead) { t.bleed = s.bleed[1]; t.bdps = s.bleed[0]; t.bsrc = u; }
     if (s.slowHit && !t.dead) { t.mslow = s.slowHit[1]; t.mslowK = 1 - s.slowHit[0]; }
-    if (s.cleave && primary) { let best = null, bd = 4; for (const e of this.units) { if (e === t || e.dead || e.side === u.side) continue; const dx = e.x - tx, dz = e.z - tz, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; best = e; } } if (best) { this.ev.push({ k: 'cleave', x: (tx + best.x) / 2, z: (tz + best.z) / 2 }); this.dmg(best, d, u); } }
+    if (s.cleave && primary) { let best = null, bd = 4; for (const e of this.units) { if (e === t || e.dead || e.side === u.side) continue; const dx = e.x - tx, dz = e.z - tz, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; best = e; } } if (best) { this.ev.push({ k: 'cleave', x: (tx + best.x) / 2, z: (tz + best.z) / 2 }); this.dmg(best, d, u, bas); } }
     if (s.lifesteal && !u.dead) u.hp = Math.min(u.max, u.hp + d * s.lifesteal);
     if (t.s.thorns && s.mel && !u.dead) { this.dmg(u, d * t.s.thorns, t); if (THORN_FX.has(t.s.name) && !(this.t - t.thFx < .8)) { t.thFx = this.t; this.ev.push({ k: 'thorn', n: t.s.name, x: tx, z: tz }); } }
     if (!primary) return;
@@ -424,7 +458,7 @@ class Arena {
       const r2 = s.splash[0] * s.splash[0];
       for (const e of this.units) {
         if (e === t || e.dead || e.side === u.side) continue;
-        const dx = e.x - tx, dz = e.z - tz; if (dx * dx + dz * dz <= r2) this.dmg(e, d * s.splash[1], u);
+        const dx = e.x - tx, dz = e.z - tz; if (dx * dx + dz * dz <= r2) this.dmg(e, d * s.splash[1], u, bas);
       }
     }
     if (s.bounce) {
@@ -438,9 +472,52 @@ class Arena {
         if (!best) break;
         m *= s.bounce[1]; hitIds.push(best.id);
         this.ev.push({ k: 'zap', n: s.name, x0: cur.x, z0: cur.z, x1: best.x, z1: best.z, fly: best.s.fly });
-        this.dmg(best, m, u); cur = best;
+        this.dmg(best, m, u, bas); cur = best;
       }
     }
+  }
+  // ---------- Maré Primordial ----------
+  // medo, atordoamento do jato e empurrão dividem a mesma resistência. Devolve false se o alvo ainda resiste
+  control(t, dur) { if (t.rc > 0 || t.s.boss) return false; t.rc = dur + MARE.resist; return true; }
+  // inimigos num círculo, do mais perto para o mais longe; empate resolvido pela ordem de entrada
+  around(si, x, z, r, n) {
+    const o = [];
+    for (const e of this.units) { if (e.dead || e.side === si) continue; const dx = e.x - x, dz = e.z - z, d = dx * dx + dz * dz; if (d <= r * r) o.push([d, e]); }
+    return o.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).slice(0, n).map(q => q[1]);
+  }
+  special(u, t, d, reach) {
+    const s = u.s;
+    if (s.roar) { // Clamor abissal: no primeiro contato, 1 vez por luta
+      if (d > reach + .5) return; const R = s.roar; u.spc = -1; u.sp = .8;
+      for (const e of this.around(u.side, u.x, u.z, R.r + s.r, R.n)) if (this.control(e, R.t)) { e.fear = R.t; e.fex = u.x; e.fez = u.z; e.lp = 0; }
+      this.ev.push({ k: 'sp', n: s.name, x: u.x, z: u.z, r: R.r + s.r });
+    } else if (s.terror) { // Terror das profundezas: em volta do alvo
+      if (d > reach) return; const R = s.terror; u.spc = R.cd; u.sp = .8;
+      for (const e of this.around(u.side, t.x, t.z, R.r, R.n)) { e.weak = R.t; e.weakK = R.k; }
+      this.ev.push({ k: 'sp', n: s.name, x: t.x, z: t.z, r: R.r });
+    } else if (s.wave) { // Corrente do Leviatã: faixa reta à frente
+      const R = s.wave; if (d > R.len) return; const hit = []; u.spc = R.cd; u.sp = .8;
+      for (const e of this.units) {
+        if (e.dead || e.side === u.side) continue; const dx = e.x - u.x, dz = e.z - u.z, a = dx * u.fx + dz * u.fz, b = dx * u.fz - dz * u.fx;
+        if (a > -.5 && a <= R.len + e.s.r && b < R.w + e.s.r && b > -R.w - e.s.r) hit.push([a, e]);
+      }
+      hit.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id); let n = 0;
+      for (const [, e] of hit) {
+        this.dmg(e, R.dmg, u); if (e.dead) continue;
+        if (!(e.mslow > 0) || e.mslowK >= R.slow) { e.mslow = R.st; e.mslowK = R.slow; }
+        if (n < R.n && this.control(e, .2)) { n++; e.push = .2; e.pvx = u.fx * R.push / .2; e.pvz = u.fz * R.push / .2; e.lp = 0; }
+      }
+      this.ev.push({ k: 'sp', n: s.name, x: u.x, z: u.z, fx: u.fx, fz: u.fz, r: R.len });
+    }
+  }
+  // Salto da corrente: só se o caminho de 1 quadrado até o alvo estiver livre
+  canLeap(u) {
+    const L = MARE.leap.dist, ex = u.x + u.fx * L, ez = u.z + u.fz * L; if (ex > this.plat.hx - 1 || ex < 1 - this.plat.hx || ez > this.plat.hz - 1 || ez < 1 - this.plat.hz) return false;
+    for (const e of this.units) {
+      if (e === u || e.dead || e.s.fly) continue; const dx = e.x - u.x, dz = e.z - u.z, a = dx * u.fx + dz * u.fz; if (a <= 0) continue;
+      const q = a > L ? L : a, px = dx - u.fx * q, pz = dz - u.fz * q, rr = (u.s.r + e.s.r) * .9; if (px * px + pz * pz < rr * rr) return false;
+    }
+    return true;
   }
   step(dt) {
     if (this.done) return;
@@ -466,7 +543,11 @@ class Arena {
       if (u.life !== undefined) { u.life -= dt; if (u.life <= 0) { this.expire(u); continue; } }
       if (u.bleed > 0) { u.bleed -= dt; this.dmg(u, u.bdps * dt, u.bsrc); if (u.dead) continue; }
       if (u.mslow > 0) u.mslow -= dt;
+      if (u.rc > 0) u.rc -= dt; if (u.weak > 0) u.weak -= dt; if (u.sp > 0) u.sp -= dt; if (u.jt > 0) u.jt -= dt;
+      if (u.push > 0) { u.push -= dt; u.x += u.pvx * dt; u.z += u.pvz * dt; continue; }
       if (u.stun > 0) { u.stun -= dt; continue; }
+      if (u.fear > 0) { u.fear -= dt; const ax = u.x - u.fex, az = u.z - u.fez, al = Math.sqrt(ax * ax + az * az) || 1, st = s.speed * .8 * dt; u.fx = ax / al; u.fz = az / al; u.x += u.fx * st; u.z += u.fz * st; continue; }
+      if (u.lp > 0) { u.lp -= dt; const st = MARE.leap.dist / MARE.leap.t * dt; u.x += u.fx * st; u.z += u.fz * st; if (u.lp <= 0) this.ev.push({ k: 'sp', n: s.name, x: u.x, z: u.z, r: 1 }); continue; }
       if (u.slow > 0) { u.slow -= dt; u.cd -= dt * .75; } else u.cd -= dt;
       if (s.heal) {
         u.hcd -= dt;
@@ -478,7 +559,14 @@ class Arena {
             const dx = e.x - u.x, dz = e.z - u.z; if (dx * dx + dz * dz > r2) continue;
             br = q; best = e;
           }
-          if (best) { best.hp = Math.min(best.max, best.hp + s.heal[0] * this.mH * (this.t > this.furyT ? .5 : 1)); u.hcd = s.heal[1]; u.healed = 1; this.ev.push({ k: 'heal', n: s.name, x: best.x, z: best.z }); }
+          if (best) {
+            const v = s.heal[0] * this.mH * (this.t > this.furyT ? .5 : 1); best.hp = Math.min(best.max, best.hp + v); u.hcd = s.heal[1]; u.healed = 1; this.ev.push({ k: 'heal', n: s.name, x: best.x, z: best.z });
+            if (s.healN > 1) { // Maré de sabedoria: mais alguns feridos, do pior para o melhor
+              const o = []; for (const e of us) { if (e === best || e.dead || e.side !== u.side) continue; const q = e.hp / e.max; if (q >= .97) continue; const dx = e.x - u.x, dz = e.z - u.z; if (dx * dx + dz * dz <= r2) o.push([q, e]); }
+              o.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id);
+              for (let j = 0; j < s.healN - 1 && j < o.length; j++) { const e = o[j][1]; e.hp = Math.min(e.max, e.hp + v); this.ev.push({ k: 'heal', n: s.name, x: e.x, z: e.z }); }
+            }
+          }
           else { u.hcd = .3; if (ai) this.farWound(u); }
         }
       }
@@ -489,6 +577,8 @@ class Arena {
       const dx = t.x - u.x, dz = t.z - u.z, d = Math.sqrt(dx * dx + dz * dz) || .001;
       const reach = (s.mel ? s.range : s.range * this.mR) + s.r + t.s.r;
       u.fx = dx / d; u.fz = dz / d;
+      if (u.spc > 0) u.spc -= dt; else if (s.roar && u.spc === 0 || s.terror || s.wave) this.special(u, t, d, reach);
+      if (s.leap && !u.lpd && this.sides[u.side].order === 'agr' && d > reach + 1 && d < reach + MARE.leap.dist + 2 && this.canLeap(u)) { u.lpd = 1; u.lp = MARE.leap.t; continue; }
       if (d <= reach) {
         u.dry = 0; u.still = 0;
         if (u.cd <= 0) {
@@ -557,6 +647,14 @@ class Arena {
       if (u.s.back) { S.bn++; S.bx += u.x; S.bz += u.z; }
       else if (u.s.frontl && !u.gd) { S.fn++; S.fq -= S.sign * u.x; if (u.s.speed < S.pace) S.pace = u.s.speed; }
     }
+    // Maré: quantos batem no mesmo alvo e quem está em cardume
+    const us = this.units;
+    for (const u of us) u.pn = 0;
+    for (const u of us) {
+      if (u.dead || !u.s.mare) continue;
+      if (u.tgt && !u.tgt.dead && u.dry < .3) u.tgt.pn++;
+      if (u.s.cdm) { const r2 = MARE.cardume.r * MARE.cardume.r; let n = 0; for (const e of us) { if (e === u || e.dead || e.side !== u.side || !e.s.mare) continue; const dx = e.x - u.x, dz = e.z - u.z; if (dx * dx + dz * dz <= r2 && ++n >= MARE.cardume.n) break; } u.cdN = n; }
+    }
     for (const S of this.sides) { if (S.bn) { S.bx /= S.bn; S.bz /= S.bn; } if (S.fn) S.fq /= S.fn; }
   }
   // escolhe o alvo: distância em metros, com descontos para o que a função prefere. É preferência, nunca regra absoluta
@@ -594,11 +692,11 @@ class Arena {
     // cavalaria: abre para a lateral, corre pela borda e entra na retaguarda
     if (u.fk) {
       u.fkT += dt;
-      if (!O.bn || u.fkT > AI.flank || u.near < reach + .6 && u.fkT > .5) { u.fk = 0; u.rt = 0; }
+      if (!O.bn || u.fkT > AI.flank || u.near < reach + .6 && u.fkT > .5) { u.fk = 0; u.rt = 0; if (u.s.amb && O.bn && !u.ab && u.fkT > 1) u.ab = 1; }
       else {
         const ez = (u.z < 0 || u.z === 0 && u.id & 1) ? -hz : hz;
         if (u.fk === 1) { if (Math.abs(u.z) > hz - 1.5) u.fk = 2; else return void this.go(u, u.x - S.sign * 2.5, ez, mv * dt); }
-        if ((u.x - O.bx) * S.sign < 2.5) { u.fk = 0; u.rt = 0; } else return void this.go(u, O.bx, ez, mv * dt);
+        if ((u.x - O.bx) * S.sign < 2.5) { u.fk = 0; u.rt = 0; if (u.s.amb && !u.ab) u.ab = 1; } else return void this.go(u, O.bx, ez, mv * dt);
       }
     }
     // guarda: fica entre a retaguarda e o inimigo até alguém chegar perto
@@ -665,7 +763,7 @@ class Arena {
     const h = S.hero, O = this.sides[1 - si], H = HEROES[h];
     const [cx, cz] = areaCenter(h, x, z, this.plat), half = H.area * SQ / 2;
     if (h === 'miguel') {
-      for (const e of this.inArea(si, cx, cz, half)) { e.stun = Math.max(e.stun, 2); e.slow = 2; }
+      for (const e of this.inArea(si, cx, cz, half)) { e.stun = Math.max(e.stun, 2); e.slow = 2; e.rc = Math.max(e.rc, 2 + MARE.resist); }
       this.ev.push({ k: 'spell', h, x: cx, z: cz, half, pid: S.pid, side: si });
     } else if (h === 'igor') {
       let card = Math.floor(this.rng() * 4), txt = '';
@@ -1268,5 +1366,5 @@ class Game {
   }
 }
 
-root.Core = { VERSAO: '0.12.3', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
+root.Core = { VERSAO: '0.13.0', LOBBY, MARE, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
 })(typeof window !== 'undefined' ? window : globalThis);

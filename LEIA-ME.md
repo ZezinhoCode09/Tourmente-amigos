@@ -1,4 +1,4 @@
-# Torneio Carmesim (protótipo 0.12.3)
+# Torneio Carmesim (protótipo 0.13.0)
 
 Auto-batalha em arena para até 8 jogadores, inspirada nas regras dos mapas custom de Blood Tournament (WC3).
 Nomes, unidades e visual são originais, então dá para publicar sem problema de direitos.
@@ -11,6 +11,7 @@ Nomes, unidades e visual são originais, então dá para publicar sem problema d
 - `core.js`: regras, dados das facções e heróis, simulação das lutas
 - `assets/`: fotos e sons dos heróis e `arte.js` (a sua arte desenhada dos personagens, embutida). Tudo precisa ir junto no zip
 - `assets/cenario.js`: cenário, efeitos e ícones desenhados. O que faltar usa o desenho antigo
+- `assets/mare.js`: sprites e efeitos da Maré Primordial
 
 ## Regras (tiradas dos mapas)
 - De 2 a 8 participantes, entre pessoas e bots; com 8, são 7 rodadas 1x1 em rodízio (todo mundo enfrenta todo mundo uma vez).
@@ -60,6 +61,17 @@ O modo online não funciona dentro do Claude (o navegador bloqueia WebRTC ali). 
 **GitHub Pages**: suba os arquivos (com `sprites.js`, `opcoes.js`, `rede.js` e a pasta `assets`) num repositório e ative Pages em Settings > Pages.
 
 Dicas: o jogo roda no navegador do líder, então ele precisa deixar a aba aberta e visível. Se ele sair, outro jogador assume.
+
+## Novidades da versão 0.13.0
+- **Facção nova: Maré Primordial**, com 5 tropas, 4 campeões, 3 melhorias e cenário de fundo do mar.
+  Tropas: Lanceiros Sapagob (saltam no Avanço agressivo), Peixes Cuspidores (podem atordoar), Traíras de Guerra (atacam pelo flanco), Guardiões Cascudos (resistem a ataque à distância) e Xamãs das Marés (curam).
+  Campeões: Peixe-Diabo (enfraquece), Sacerdote do Cardume (cura 4 por vez), Naga das Correntes (onda que empurra) e Cachalote Ancestral (assusta).
+  Melhorias: Ataque das Piranhas, Formação de Cardume e Bênção das Marés. Valem também para os campeões da facção.
+- Os números partiram do documento da facção e foram ajustados por simulação. Controles (`MARE`, no começo do `core.js`): quem sai de um atordoamento, medo ou empurrão fica 3s sem sofrer outro da Maré. Chefes são imunes ao medo, ao jato e ao empurrão.
+- **Arte provisória**: o Peixe-Diabo usa a Traíra em roxo, com uma lanterna na testa. Quando a arte vier, ponha a pasta `Anglerfish...` junto das outras e rode `ferramentas/montar-mare.py` de novo.
+- **Reequilíbrio com 5 facções**: Lanceiros de Ferro, Escudos de Torre, Guardiões de Raiz e preços de alguns campeões de todas as facções.
+  Medido em 120 partidas de bots. Rodadas vencidas: Ferro 50%, Cinza 48%, Pálida 48%, Verde 52%, Maré 51%. Títulos por vaga (o justo é 12,5%): 13%, 11%, 15%, 12% e 11%.
+  Ainda desigual: Ferro vence Verde em 67% das rodadas e perde da Pálida em 69% das lutas da final; Ferro e Maré são mais fortes na 1ª rodada.
 
 ## Novidades da versão 0.12.3
 - **Equilíbrio das facções**, medido em 300 partidas de bots antes e depois. Títulos antes: Ferro 21%, Cinza 17%, Pálida 11%, Verde 2%. Depois: 12%, 12%, 16% e 9%.

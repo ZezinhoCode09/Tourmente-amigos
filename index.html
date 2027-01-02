@@ -367,6 +367,7 @@ body.calmo *,body.calmo *::before,body.calmo *::after{animation:none!important;t
 <script src="opcoes.js"></script>
 <script src="rede.js"></script>
 <script src="assets/arte.js"></script>
+<script src="assets/mare.js"></script>
 <script src="assets/cenario.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -529,10 +530,13 @@ const THEMES = (() => {
   T.verde = { n: 'Floresta', side: '#3b2a1a', tex: tex((x, r) => {
     x.fillStyle = '#4f8a3a'; x.fillRect(0, 0, 64, 64); speck(x, r, 900, ['#5a9a42', '#457a33', '#62a84a', '#3f7030']);
     speck(x, r, 14, ['#ff8fab', '#ffd43b', '#ffffff', '#b197fc']); }) };
+  T.mare = { n: 'Fundo do mar', side: '#1c4a55', tex: tex((x, r) => {
+    x.fillStyle = '#45707a'; x.fillRect(0, 0, 64, 64); speck(x, r, 600, ['#4b7882', '#3e6670', '#527f88']);
+    speck(x, r, 16, ['#7fa9ae'], 64, 6, 1); speck(x, r, 8, ['#d9d4bf'], 64, 1, 1); }) };
   T.farm = { n: 'Fazenda', side: '#5e3b20', tex: tex((x, r) => {
     x.fillStyle = '#8a6440'; x.fillRect(0, 0, 64, 64); speck(x, r, 600, ['#93704a', '#7d5a38', '#9a774f']);
     x.fillStyle = '#6e4e30'; for (let y = 4; y < 64; y += 8) x.fillRect(0, y, 64, 2); speck(x, r, 40, ['#6a9a3a', '#7cb342'], 64, 2, 1); }) };
-  for (const [k, id] of [['ferro', 'B1'], ['cinza', 'B2'], ['palida', 'B3'], ['verde', 'B4'], ['farm', 'B5']]) { T[k].tile = 6; if (CD.tex[id]) { T[k].tex = cenMat(id).map; T[k].tile = CD.tex[id].m; } }
+  for (const [k, id] of [['ferro', 'B1'], ['cinza', 'B2'], ['palida', 'B3'], ['verde', 'B4'], ['mare', 'N1'], ['farm', 'B5']]) { T[k].tile = 6; if (CD.tex[id]) { T[k].tex = cenMat(id).map; T[k].tile = CD.tex[id].m; } }
   return T;
 })();
 
@@ -631,6 +635,25 @@ const themeSlots = [];
       }
       // fadas: no bosque e também passeando por cima da arena
       for (let k = 0; k < (ring ? 6 : 3); k++) life.push({ key: 'fadinha', w: 1.3, fly: 1, path: t => { const a = t * (.4 + k * .07) + k * 1.3; const over = k % 3 === 0; const cx = over ? P.hx * .5 : OUT + 5, rx = over ? P.hx * .35 : 5; return [cx + Math.cos(a) * rx, 2.5 + Math.sin(t * 1.7 + k) * .8, Math.sin(a * 1.3) * (over ? P.hz * .7 : ZW - 5), -Math.sin(a), Math.cos(a)]; } });
+    } else if (key === 'mare') {
+      // sem os desenhos o fundo do mar fica só com o piso: não há modelo antigo para esta facção
+      if (ring) {
+        spots(3, (x, z, r) => put('N3', x, z, .85 + r() * .3), 1);
+        spots(1, (x, z) => put('N10', x, z), 1);
+        spots(2, (x, z) => put('N9', x, z), 1);
+        spots(3, (x, z) => put('N11', x, z), 1);
+        spots(1, (x, z) => put('N12', x, z), 1);
+        spots(16, (x, z, r) => put('N4', x, z, .75 + r() * .5, 0));
+        spots(12, (x, z, r) => put('N4', x, z, .8 + r() * .4, 1));
+        spots(18, (x, z, r) => put('N2', x, z, .7 + r() * .6, r() < .5 ? 0 : 1));
+        spots(6, (x, z, r) => put('N13', x, z, .8 + r() * .5));
+        spots(6, (x, z, r) => put('N5', x, z, .8 + r() * .4));
+        for (let k = 0; k < 3; k++) life.push({ key: 'caranguejo', w: 1.1, path: t => { const a = t * .3 + k * 2.1; return [OUT + 2.5 + k * 3.2, G, Math.sin(a) * (ZW - 3), 0, Math.cos(a)]; } });
+        for (let k = 0; k < 4; k++) life.push({ key: 'aguaviva', w: 2, fly: 1, path: t => { const a = t * .15 + k * 1.6; return [OUT + 6 + Math.cos(a) * 4, 5 + Math.sin(t * .8 + k * 2) * 1.6, Math.sin(a * 1.2 + k) * (ZW - 4), -Math.sin(a), Math.cos(a)]; } });
+        for (let k = 0; k < 7; k++) { const bx0 = OUT + 1 + R() * 11, bz0 = (R() * 2 - 1) * (ZW - 2); life.push({ key: 'bolha', w: .8, glowy: 1, path: t => { const ph = (t * .16 + k * .37) % 1; return [bx0 + Math.sin(t + k) * .5, G + ph * 9, bz0 + Math.cos(t * .7 + k) * .5, 1, 0]; } }); }
+      }
+      // cardume: nada em volta e passa por cima da arena
+      for (let k = 0; k < (ring ? 9 : 5); k++) life.push({ key: 'peixe', w: .9, fly: 1, path: t => { const a = t * .28 + (k % 3) * .16 + (k / 3 | 0) * 2.1, over = k < 3; return [(over ? P.hx * .5 : OUT + 5) + Math.cos(a) * (over ? P.hx * .38 : 5), 3.6 + (k % 3) * .7 + Math.sin(t + k) * .3, Math.sin(a) * (over ? P.hz * .75 : ZW - 4), -Math.sin(a), Math.cos(a)]; } });
     } else if (key === 'farm') {
       if (ring) {
         for (let z = -ZW + 2; z <= ZW - 2; z += 2.2) if (!onBridge(FAR - 2, z)) { if (CD.tex.C26) { wall('C26', FAR - 2, z - 1.1, FAR - 2, z + 1.1, G); continue; } lit.push(part(B(.2, 1.4, .2), '#8a5a32', FAR - 2, G + .7, z)); lit.push(part(B(.12, .15, 2.2), '#a0703f', FAR - 2, G + 1.1, z)); }
@@ -685,7 +708,7 @@ function setThemes() {
   themeSlots.forEach((s, i) => window.__setTheme(s, want[i]));
 }
 const _tint = new THREE.Color();
-const LIFE_ID = { cervo: 'D1', coelho: 'D2', fadinha: 'D3', abutre: 'D4', morcego: 'D5', brasa: 'D6' };
+const LIFE_ID = { cervo: 'D1', coelho: 'D2', fadinha: 'D3', abutre: 'D4', morcego: 'D5', brasa: 'D6', peixe: 'N6', aguaviva: 'N7', caranguejo: 'N8', bolha: 'N14' };
 function drawThemeLife() {
   for (const o of worldProps) CEN.prop(o, o.x, o.y, o.z);
   drawNarrow(); const g = S.g;
@@ -696,7 +719,7 @@ function drawThemeLife() {
     const P = C.PLATS[s.pi];
     for (const o of s.props || []) CEN.prop(o, P.x + s.sign * o.x, o.y, P.z + o.z);
     for (const a of s.life) {
-      if (a.key === 'brasa' ? !g.ember : a.key === 'fadinha' ? !g.amb : !g.crit) continue;
+      if (a.key === 'brasa' || a.key === 'bolha' ? !g.ember : a.key === 'fadinha' ? !g.amb : !g.crit) continue;
       const [x, y, z, fx, fz, fr] = a.path(clockT);
       const frame = fr !== undefined ? fr : a.fly ? 1 + ((clockT * 7 + x) | 0) % 2 : a.glowy ? ((clockT * 8 + z) | 0) % 4 : 1 + ((clockT * 6) | 0) % 2;
       const ci = LIFE_ID[a.key];
@@ -772,10 +795,18 @@ const SPR = (() => {
 
 // ---------- arte desenhada (atlas em assets/arte.js; ARTE_META diz onde está cada quadro) ----------
 const AM = window.ARTE_META;
+// segundo atlas (assets/mare.js): os quadros entram no fim da mesma lista, marcados com r[8] = 1
+const AM2 = window.ARTE2_META, N1 = AM.fr.length;
+if (AM2) {
+  for (const f of AM2.fr) AM.fr.push([...f, 1]);
+  for (const k in AM2.ch) { const c = AM.ch[k] = {}; for (const a in AM2.ch[k]) c[a] = Array.isArray(AM2.ch[k][a]) ? AM2.ch[k][a].map(i => i + N1) : AM2.ch[k][a]; }
+  for (const k in AM2.fx) AM.fx[k] = { w: AM2.fx[k].w, h: AM2.fx[k].h, f: AM2.fx[k].f.map(i => i + N1) };
+}
 const ART = (() => {
-  const M = AM; let ready = false, done = false;
-  const tex = new THREE.TextureLoader().load(window.ARTE_SRC, () => { ready = done = true; }, undefined, () => { done = true; });
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.NearestFilter;
+  const M = AM; let ready = false, done = false, falta = AM2 ? 2 : 1, erro = false;
+  const fim = ok => { if (!ok) erro = true; if (!--falta) { done = true; ready = !erro; } };
+  const carrega = src => { const t = new THREE.TextureLoader().load(src, () => fim(true), undefined, () => fim(false)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.NearestFilter; return t; };
+  const tex = carrega(window.ARTE_SRC), tex2 = AM2 ? carrega(window.ARTE2_SRC) : null;
   const uR = { value: new THREE.Vector3(1, 0, 0) }, uU = { value: new THREE.Vector3(0, 1, 0) }, uF = { value: new THREE.Vector3(0, 0, 1) }, uT = { value: 0 };
   // uma camada = 1 chamada de desenho. aRect: pedaço do atlas; aBox: x, y (canto de baixo), largura e altura em metros; aX: espelhar, brilho/opacidade, giro, deitado no chão
   function layer(cap, soft, M = AM, uBase = { value: tex }) {
@@ -813,7 +844,7 @@ const ART = (() => {
       flush() { mesh.count = n; pos.needsUpdate = rect.needsUpdate = box.needsUpdate = ext.needsUpdate = true; },
     };
   }
-  const chars = layer(3000, false), fxs = layer(2500, true); let sn = 0;
+  const chars = layer(3000, false), fxs = layer(2500, true), M2 = AM2 && { w: AM2.w, h: AM2.h, fr: AM.fr }, chars2 = AM2 ? layer(1500, false, M2, { value: tex2 }) : chars, fxs2 = AM2 ? layer(2000, true, M2, { value: tex2 }) : fxs; let sn = 0;
   // anel da cor do time no chão (a arte não tem cor de time)
   const cap = 3000, rGeo = new THREE.RingGeometry(.34, .5, 16); rGeo.rotateX(-Math.PI / 2);
   const ring = new THREE.InstancedMesh(rGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .8, depthWrite: false }), cap);
@@ -829,11 +860,11 @@ const ART = (() => {
     get ready() { return ready; }, get done() { return done; },
     // devolve a ficha de quadros do personagem, ou undefined se não houver arte para esse nome
     get(name) { if (!ready) return undefined; let k = keys.get(name); if (k === undefined) { k = M.ch[name] || M.ch[window.Sprites.keyFor(name, C)] || null; keys.set(name, k); } return k || undefined; },
-    layer, begin() { n = rn = sn = r4n = 0; uT.value = clockT; CEN.begin(); chars.reset(); fxs.reset(); uR.value.setFromMatrixColumn(camera.matrixWorld, 0); uU.value.setFromMatrixColumn(camera.matrixWorld, 1); uF.value.setFromMatrixColumn(camera.matrixWorld, 2); },
+    layer, begin() { n = rn = sn = r4n = 0; uT.value = clockT; CEN.begin(); chars.reset(); fxs.reset(); chars2.reset(); fxs2.reset(); uR.value.setFromMatrixColumn(camera.matrixWorld, 0); uU.value.setFromMatrixColumn(camera.matrixWorld, 1); uF.value.setFromMatrixColumn(camera.matrixWorld, 2); },
     // k = tamanho da unidade
     add(ch, f, x, y, z, k, fx, fz, flash, gy = .05, tint = null, rr = 0, dia = 0) {
       if (n >= cap || sn >= cap) return; const r = M.fr[f], u = ch.u * k;
-      (ch.soft ? fxs : chars).put(f, x, y, z, r[6] * u, -(r[7] + r[5]) * u, r[4] * u, r[5] * u, fx * uR.value.x + fz * uR.value.z < -.05 ? 1 : 0, ch.soft ? 1 : flash, 0, 0);
+      (ch.soft ? fxs : r[8] ? chars2 : chars).put(f, x, y, z, r[6] * u, -(r[7] + r[5]) * u, r[4] * u, r[5] * u, fx * uR.value.x + fz * uR.value.z < -.05 ? 1 : 0, ch.soft ? 1 : flash, 0, 0);
       const w = k * 1.5; _sm.compose(_sv.set(x, gy, z), _sq, _ss.set(w, 1, w * .6)); if (S.g.shadow) shadow.setMatrixAt(sn++, _sm); n++;
       if (tint) { const q = (rr || k * 1.6) * (S.u.own ? 1.3 : 1); _sm.compose(_sv.set(x, .07, z), _sq, _ss.set(q, 1, q)); if (dia && S.u.cb === 2) { ring4.setMatrixAt(r4n, _sm); ring4.setColorAt(r4n++, tint); } else { ring.setMatrixAt(rn, _sm); ring.setColorAt(rn, tint); rn++; } }
     },
@@ -844,13 +875,13 @@ const ART = (() => {
     fx(name, i, x, y, z, size, mode = 'up', a = 1, rot = 0) {
       const e = M.fx[name]; if (!ready || !e || !fxOn) return; const f = e.f[Math.min(e.f.length - 1, i | 0)], r = M.fr[f];
       const u = size / Math.max(e.w, mode === 'flat' ? 0 : e.h), v = mode === 'flat' ? size / e.h : u, by = mode === 'up' ? 0 : -e.h * v / 2;
-      fxs.put(f, x, y, z, r[6] * u, by - (r[7] + r[5]) * v, r[4] * u, r[5] * v, 0, a, rot, mode === 'flat' ? 1 : 0);
+      (r[8] ? fxs2 : fxs).put(f, x, y, z, r[6] * u, by - (r[7] + r[5]) * v, r[4] * u, r[5] * v, 0, a, rot, mode === 'flat' ? 1 : 0);
     },
     len(name) { return M.fx[name] ? M.fx[name].f.length : 0; },
     // ângulo na tela de uma direção do mundo (para o projétil apontar para onde voa)
     ang(dx, dy, dz) { const R = uR.value, U = uU.value; return Math.atan2(dx * U.x + dy * U.y + dz * U.z, dx * R.x + dy * R.y + dz * R.z); },
     end() {
-      chars.flush(); fxs.flush(); CEN.end(); shadow.count = sn; ring.count = rn; ring4.count = r4n; ring4.instanceMatrix.needsUpdate = true; if (ring4.instanceColor) ring4.instanceColor.needsUpdate = true; ring.material.opacity = S.u.own ? 1 : .8;
+      chars.flush(); fxs.flush(); chars2.flush(); fxs2.flush(); CEN.end(); shadow.count = sn; ring.count = rn; ring4.count = r4n; ring4.instanceMatrix.needsUpdate = true; if (ring4.instanceColor) ring4.instanceColor.needsUpdate = true; ring.material.opacity = S.u.own ? 1 : .8;
       shadow.instanceMatrix.needsUpdate = ring.instanceMatrix.needsUpdate = true; if (ring.instanceColor) ring.instanceColor.needsUpdate = true;
     },
   };
@@ -867,7 +898,7 @@ const CEN = (() => {
     const S = CD.spr[id]; if (!ready || !S) return; const f = S.f[(i | 0) % S.f.length], r = fr[f], k = (o.size || S.m) * (o.k || 1);
     (o.flat ? flat : o.soft ? soft : hard).put(f, x, y, z, r[6] * k, -(r[7] + r[5]) * k, r[4] * k, r[5] * k, o.flip || 0, o.a === undefined ? (o.flat || o.soft ? 1 : 0) : o.a, o.rot || 0, o.flat ? 1 : o.sway ? 2 : 0);
   };
-  const VEG = { C15: 1, C20: 1, C21: 1, C22: 1, C24: 1, C28: 1 }, LUZ = { C7: [0, 2.6, 6], C13: [0, 1, 9], C16: [1, .4, 9], C30: [1, 6, 9] }, NOSH = { C16: 1, C8: 1, C3: 1 }, _cv = new THREE.Vector3(); // a torre vem à frente do muro
+  const VEG = { N4: 1, C15: 1, C20: 1, C21: 1, C22: 1, C24: 1, C28: 1 }, LUZ = { C7: [0, 2.6, 6], C13: [0, 1, 9], C16: [1, .4, 9], C30: [1, 6, 9] }, NOSH = { C16: 1, C8: 1, C3: 1 }, _cv = new THREE.Vector3(); // a torre vem à frente do muro
   return {
     put, get done() { return done; }, left: (x, z) => ART.left(x, z), has: id => ready && !!CD.spr[id],
     prop(o, x, y, z) { const P = CD.spr[o.id], g = Opc.S.g; if (!P || !ready) return; if (o.h === undefined) o.h = ESTRUT[o.id] ? 0 : (o.x * 12.9898 + o.z * 78.233) % 1 * 100; if (Math.abs(o.h) >= g.dens) return;
@@ -899,7 +930,10 @@ const AMB = (() => {
 const at = (a, i) => a[((i % a.length) + a.length) % a.length];
 // escolhe o quadro da animação pelo que a unidade está fazendo
 function artFrame(ch, u, moving, live) {
-  if (ch.hurt && u.stun > 0) return at(ch.hurt, 1 + (Math.floor(clockT * 5 + u.id) & 1));
+  if (ch.hurt && (u.stun > 0 || u.push > 0)) return at(ch.hurt, 1 + (Math.floor(clockT * 5 + u.id) & 1));
+  if (u.lp > 0 && ch.cast) return ch.cast[Math.min(2, Math.floor((C.MARE.leap.t - u.lp) / C.MARE.leap.t * 3))];
+  if (u.sp > 0 && ch.cast) return ch.cast[Math.max(0, Math.min(3, Math.floor((.8 - u.sp) / .2)))];
+  if (ch.dash && u.fk > 0 && moving) return at(ch.dash, Math.floor(clockT * 9 + u.id * .37));
   if (u.atk > 0) return ch.atk[u.atk > .07 ? 2 : 3];
   if (live && ch.cast && u.s.heal) { const t = u.hcd - (u.s.heal[1] - .6); if (t > 0 && u.healed) return ch.cast[Math.max(0, Math.min(3, Math.floor((.6 - t) / .15)))]; }
   if (live && !moving && u.tgt && !u.tgt.dead && u.cd < .32) return ch.atk[u.cd < .16 ? 1 : 0];
@@ -935,6 +969,10 @@ const FXOF = {
   osso: { p: 'osso_p', i: 'osso_i', s: 1.6, m: 'mid', ps: 1.8 }, golem: { i: 'golem', s: 3.6, m: 'up' }, necr: { p: 'necr_p', i: 'necr_i', s: 2, m: 'up', ps: 1.8 },
   caca: { p: 'caca_p', i: 'caca_i', s: 1, m: 'mid', ps: .9, spin: 1 }, dria: { p: 'dria_p', i: 'dria_i', s: 1, m: 'mid', ps: 1.2 }, guar: { t: 'guar', s: 3 }, urso: { t: 'urso', s: 4.5 },
   drui: { p: 'drui_p', i: 'drui_i', s: 1.7, m: 'up', ps: 1.4, h: 'drui_h' }, mari: { p: 'mari_p', i: 'mari_i', s: 1.8, m: 'mid', ps: 1.4 },
+  // Maré Primordial (hm = como a cura aparece, sp = desenho do poder próprio)
+  sapo: { sp: 'sapo', sps: 1.8 }, cusp: { p: 'cusp_p', i: 'cusp_i', s: 1.5, m: 'mid', ps: 1.5 }, trai: { i: 'trai', s: 1.9, m: 'mid' }, casc: { i: 'casc', s: 2.6, m: 'mid' },
+  xmar: { p: 'xmar_p', i: 'xmar_i', s: 1.7, m: 'mid', ps: 1, h: 'xmar_h' }, diab: { p: 'diab_p', i: 'diab_i', s: 2.6, m: 'mid', ps: 1.8, sp: 'diab_s', sps: 4 },
+  sace: { p: 'sace_p', i: 'sace_i', s: 2.2, m: 'mid', ps: 1.5, h: 'sace_h', hm: 'flat' }, naga: { i: 'naga', s: 3.4, m: 'mid', sp: 'naga_o' }, cach: { i: 'cach', s: 4, m: 'up', sp: 'cach_s' },
   abom: { i: 'abom1', s: 4, m: 'up', self: 'abom2' }, anci: { i: 'anci1', s: 5, m: 'up', h: 'anci2' },
 };
 const fxOf = name => FXOF[window.Sprites.keyFor(name, C)];
@@ -981,7 +1019,7 @@ function addSplat(x, z, sz) {
 function arenasToDraw() { const a = []; if (battle) a.push(...battle.arenas); if (preview) a.push(preview); return a; }
 let clockT = 0; const clarao = [];
 // som do golpe pelo tipo de quem bateu. Só a arena que está na tela faz barulho
-const GOLPE = { lanc: 'lamina', saq: 'lamina', merc: 'lamina', pala: 'lamina', cour: 'lamina', caca: 'lamina', chef: 'lamina', mach: 'lamina', carn: 'garra', lobo: 'garra', espe: 'garra', grif: 'garra', urso: 'garra', best: 'flecha', osso: 'flecha', dria: 'flecha', cent: 'flecha', cacr: 'flecha', bali: 'cerco', cata: 'cerco', drag: 'cerco', tita: 'cerco', colo: 'cerco', cler: 'feitico', tamb: 'feitico', necr: 'feitico', drui: 'feitico', mari: 'feitico', xama: 'feitico', serp: 'feitico', ritu: 'feitico', lich: 'feitico', fada: 'feitico' };
+const GOLPE = { lanc: 'lamina', saq: 'lamina', merc: 'lamina', pala: 'lamina', cour: 'lamina', caca: 'lamina', chef: 'lamina', mach: 'lamina', carn: 'garra', lobo: 'garra', espe: 'garra', grif: 'garra', urso: 'garra', best: 'flecha', osso: 'flecha', dria: 'flecha', cent: 'flecha', cacr: 'flecha', bali: 'cerco', cata: 'cerco', drag: 'cerco', tita: 'cerco', colo: 'cerco', cler: 'feitico', tamb: 'feitico', necr: 'feitico', drui: 'feitico', mari: 'feitico', xama: 'feitico', serp: 'feitico', ritu: 'feitico', lich: 'feitico', fada: 'feitico', sapo: 'lamina', trai: 'garra', cusp: 'feitico', xmar: 'feitico', sace: 'feitico', diab: 'feitico', naga: 'garra' };
 const golpe = n => Som.play(GOLPE[window.Sprites.keyFor(n, C)] || 'pancada', { rate: .88 + Math.random() * .24 });
 let tremor = 0; const shake = v => { if (S.u.shake && Opc.motion()) tremor = Math.min(.6, Math.max(tremor, v)); };
 // números e barras saem da vida que a simulação já tem; nada aqui muda a luta
@@ -1004,7 +1042,7 @@ function drawUnits(alpha, dt) {
       else if (e.k === 'zap') zaps.push({ n: e.n, x0: P.x + e.x0, z0: P.z + e.z0, x1: P.x + e.x1, z1: P.z + e.z1, t: 0, y: e.fly ? 2.4 : 1 });
       else if (e.k === 'heal') {
         const F = fxOf(e.n); if (ar === va) Som.play('cura');
-        if (fxOn && ART.ready) playFx(F && F.h || 'part_heal', P.x + e.x, .1, P.z + e.z, F && F.h ? (F.ps ? 2.4 : 3.4) : 2, 'up', 11);
+        if (fxOn && ART.ready) playFx(F && F.h || 'part_heal', P.x + e.x, .1, P.z + e.z, F && F.h ? (F.ps ? 2.4 : 3.4) : 2, F && F.hm || 'up', 11);
         else if (heals.length < 300) heals.push({ x: P.x + e.x, z: P.z + e.z, t: 0 });
       }
       else if (e.k === 'hit') {
@@ -1014,6 +1052,13 @@ function drawUnits(alpha, dt) {
         if (S.g.fxq > 2 && F.s >= 4) clarao.push({ x: P.x + e.x, z: P.z + e.z, s: F.s * 2, t: 0 });
         playFx(F.i, P.x + e.x, F.m === 'mid' || e.fly ? y : .1, P.z + e.z, F.s, e.fly ? 'mid' : F.m, 14);
         if (F.self) playFx(F.self, P.x + e.x0, .1, P.z + e.z0, 4, 'up', 9);
+      }
+      else if (e.k === 'sp') { // poderes próprios da Maré
+        const F = fxOf(e.n), K = F && F.sp; if (!K || ar === preview) continue;
+        if (K === 'naga_o') { for (let i = 1; i < 4; i++) playFx(K, P.x + e.x + e.fx * e.r * i / 3.4, .1, P.z + e.z + e.fz * e.r * i / 3.4, 2.6 + i * .5, 'up', 9 + i); }
+        else if (K === 'cach_s') { playFx(K, P.x + e.x, .12, P.z + e.z, e.r * 2, 'flat', 7); playFx(K, P.x + e.x, .13, P.z + e.z, e.r * 1.4, 'flat', 10); if (ar === va) shake(.35); }
+        else playFx(K, P.x + e.x, K === 'sapo' ? .1 : 1.8, P.z + e.z, F.sps, K === 'sapo' ? 'up' : 'mid', 9);
+        if (ar === va && K !== 'sapo') Som.play(K === 'cach_s' ? 'cerco' : 'feitico', { rate: .7 });
       }
       else if (e.k === 'thorn') { const F = fxOf(e.n); if (F && F.t) playFx(F.t, P.x + e.x, .1, P.z + e.z, F.s, 'up', 12); }
       else if (e.k === 'steal') playFx('siames', P.x + e.x, .1, P.z + e.z, 2.6, 'up', 8);
@@ -1055,6 +1100,7 @@ function drawUnits(alpha, dt) {
       if (u.shield > 0 && au !== 'prot') ART.fx('ring_prot', af % 8, x, .1, z, k * 2, 'flat');
       if (u.s.name === 'Camponês Possuído') ART.fx('p2', (clockT * 8 + u.id) % 6, x, 0, z, k * 2.2, 'up', .8);
       if (u.s.name === 'Colosso de Aço') ART.fx('colo1', (clockT * 6 + u.id) % 6, x, y + k * 2.7, z, k * 1.1, 'up', .75);
+      if (fxOn && ART.ready && (u.fear > 0 || u.weak > 0)) ART.fx('diab_s', u.fear > 0 ? 1 + (clockT * 6 & 1) : 0, x, y + k * 2.7 + .5, z, Math.max(1.1, k * .8), 'mid', .9);
       if (u.stun > 0 && fxOn && ART.ready) ART.fx('miguel2', (clockT * 9 + u.id) % 4, x, y + k * 2.7 + .4, z, Math.max(1.4, k * 1.2), 'mid');
       else if (u.stun > 0 && sn < 800) { _q.setFromAxisAngle(UP, clockT * 6); _m.compose(_v.set(x, y + 2.3 * u.s.size, z), _q, _s.set(1, 1, 1)); starM.setMatrixAt(sn++, _m); }
     }
@@ -1460,15 +1506,16 @@ const sched = () => V ? C.SCHEDULE[V.step] : null;
 function canAct() { const p = myP(); return !!p && V.phase === 'prep' && !p.elim; }
 function myMatch() { return V && V.mu ? V.mu.find(m => m.p.indexOf(me) >= 0) : null; }
 
-const artImg = new Image(), artIcons = new Map();
+const artImg = new Image(), artImg2 = new Image(), artIcons = new Map();
 // recorta um quadro da arte (loja, facções e Bestiário); null se não houver arte
 function artIcon(k, f) {
-  const ch = AM.ch[k]; if (!ch || !artImg.complete || !artImg.naturalWidth) return null;
+  const ch = AM.ch[k]; if (!ch) return null;
   if (f === undefined) f = ch.idle[0];
+  const img = AM.fr[f][8] ? artImg2 : artImg; if (!img.complete || !img.naturalWidth) return null;
   const id = k + f; let u = artIcons.get(id); if (u) return u;
   let w = 0, top = 0; for (const q of [...ch.idle, ...(ch.walk || []), ...(ch.atk || [])]) { const r = AM.fr[q]; w = Math.max(w, -r[6], r[6] + r[4]); top = Math.max(top, -r[7]); }
   const r = AM.fr[f], s = Math.min(48 / w, 92 / top), cv = document.createElement('canvas'); cv.width = cv.height = 96;
-  cv.getContext('2d').drawImage(artImg, r[0], r[1], r[2], r[3], 48 + r[6] * s, 94 + r[7] * s, r[4] * s, r[5] * s);
+  cv.getContext('2d').drawImage(img, r[0], r[1], r[2], r[3], 48 + r[6] * s, 94 + r[7] * s, r[4] * s, r[5] * s);
   u = cv.toDataURL(); artIcons.set(id, u); return u;
 }
 const bestSeq = k => { const c = AM.ch[k]; return [...c.idle, ...(c.walk || []), ...(c.walk || []), ...(c.atk || []), ...(c.cast || []), ...(c.joy || [])]; };
@@ -1484,6 +1531,14 @@ function specials(u) {
   if (u.aura && u.aura.dmg) a.push('aura +' + Math.round(u.aura.dmg * 100) + '% dano');
   if (u.lifesteal) a.push('rouba ' + Math.round(u.lifesteal * 100) + '% de vida');
   if (u.thorns) a.push('reflete ' + Math.round(u.thorns * 100) + '%');
+  if (u.armorR) a.push('-' + Math.round(u.armorR * 100) + '% de dano à distância');
+  if (u.leap) a.push('no Avanço agressivo, salta 1 quadrado (1 vez por luta)');
+  if (u.jet) a.push(Math.round(u.jet[0] * 100) + '% de chance de atordoar por ' + String(u.jet[1]).replace('.', ',') + ' s');
+  if (u.amb) a.push('primeiro golpe depois do flanco +' + Math.round(u.amb * 100 - 100) + '% dano');
+  if (u.healN) a.push('até ' + u.healN + ' feridos por vez');
+  if (u.roar) a.push('no primeiro contato, assusta até ' + u.roar.n + ' inimigos por ' + u.roar.t + ' s');
+  if (u.terror) a.push('a cada ' + u.terror.cd + ' s, até ' + u.terror.n + ' inimigos batem ' + Math.round(100 - u.terror.k * 100) + '% mais fraco por ' + u.terror.t + ' s');
+  if (u.wave) a.push('a cada ' + u.wave.cd + ' s, onda de ' + u.wave.dmg + ' de dano que empurra até ' + u.wave.n + ' e deixa lento');
   if (u.fly) a.push('voa');
   return a;
 }
@@ -1508,7 +1563,7 @@ function renderShop() {
       f.squads.map((q, i) => card('b:' + q.k, q.n, q.cost, 'coin', p.squads[q.k] ? 'Na grade: ' + p.squads[q.k] + (p.squads[q.k] > 1 ? ' quadrados' : ' quadrado') + ' (' + p.squads[q.k] * q.count + ' no combate)' : '', roleTxt(q.k) + ' · ' + statLine(q.u, q.count), !ok || p.gold < q.cost, i + 1, placeType === 'b' && placing === q.k, sprIcon(q.k, p.color))).join('');
   } else if (tab === 'u') {
     h = `<div class="note">Melhorias valem para o resto da partida.</div>` +
-      f.upg.map(u => { const has = p.upg.indexOf(u.k) >= 0; return card('u:' + u.k, u.n, u.cost, 'drop', has ? 'comprada' : '', u.d, !ok || has || p.blood < u.cost, 0, 0, uiIco('G' + ({ f: 4, c: 5, p: 6, v: 7 })[u.k[0]] + ':' + u.k)); }).join('');
+      f.upg.map(u => { const has = p.upg.indexOf(u.k) >= 0; return card('u:' + u.k, u.n, u.cost, 'drop', has ? 'comprada' : '', u.d, !ok || has || p.blood < u.cost, 0, 0, uiIco('G' + ({ f: 4, c: 5, p: 6, v: 7, m: 13 })[u.k[0]] + ':' + u.k)); }).join('');
   } else {
     const open = s && s.t === 'final';
     h = `<div class="note">${open ? 'Clique num campeão e depois num quadrado da sua área. Campeões seguem a mesma ordem das tropas: quem está mais à frente entra primeiro.' : 'Liberados no torneio final, depois da 7ª rodada. Guarde Sangue!'}</div>` +
@@ -1763,7 +1818,7 @@ $('solo').onclick = startSolo;
 // ---------- carregamento: espera as imagens e avisa o líder ----------
 let loadSent = false; const TIPS = ['Quem perde na chave continua lutando pelos outros lugares.', 'Gastar Sangue nunca piora a sua classificação.', 'Vender um batalhão devolve 75% do Ouro.', 'O poder do herói só pode ser usado 1 vez por luta. Guarde para o momento certo.', 'Arraste um batalhão na grade para mudar de lugar em qualquer preparação.', 'A faixa dourada marca a frente do seu exército.'];
 const tipN = Math.floor(Math.random() * TIPS.length);
-const assets = () => [ART.done, CEN.done, artImg.complete].filter(Boolean).length;
+const assets = () => [ART.done, CEN.done, artImg.complete && artImg2.complete].filter(Boolean).length;
 function loadStep() {
   if (!V || V.phase !== 'loading') return; const n = assets(); if (n === 3 && !loadSent) { loadSent = true; sendAct({ type: 'loaded' }); }
   const P = V.players, all = P.filter(p => p.ld).length, c = V.goAt ? Math.max(1, Math.ceil((V.goAt - Date.now()) / 1000)) : 0, t = c && mode !== 'solo' ? String(c) : 'Preparando a arena';
@@ -1951,6 +2006,15 @@ const DESC = {
   cent: 'Correm como cavalo e atiram como elfa. As flechas saltam de um inimigo para outro.',
   urso: 'Protege a floresta desde antes das árvores. Abraço que ninguém quer e espinhos nas costas.',
   anci: 'A árvore mais velha do Círculo. Bate em área, devolve dano com espinhos e cura os aliados por perto.',
+  sapo: 'Metade sapo, metade goblin, todo encharcado. Pula na briga antes de perguntar de quem é a briga.',
+  cusp: 'Acertam uma mosca a dez metros só com água da boca. Ninguém senta na frente deles no jantar.',
+  trai: 'Dá a volta por fora, morde por trás e chama isso de tradição familiar.',
+  casc: 'Carregam a casa nas costas e nunca pagaram aluguel. Flecha no casco faz só cócegas.',
+  xmar: 'Cura com água sagrada e um cajado de coral. O cocar já foi de um parente que perdeu uma aposta.',
+  cach: 'Saiu do fundo do mar para resolver um assunto antigo. O rugido faz até gigante lembrar que deixou o fogão ligado.',
+  diab: 'A luzinha na testa é linda. É a última coisa bonita que muita gente viu.',
+  sace: 'Oito braços, uma só paciência. Cura quatro de uma vez e ainda sobra braço para o cafezinho.',
+  naga: 'Traz a correnteza junto. Quem fica na frente aprende a nadar na hora.',
   p0: 'Só queria colher o milho em paz.',
   p1: 'Achou uma panela e um portão velho. Agora se acha cavaleiro.',
   p2: 'Algo sombrio entrou nele. Continua usando as mesmas botas.',
@@ -2008,7 +2072,7 @@ addEventListener('keydown', e => {
 });
 
 focusPlat(8, true); Som.musica('menu');
-artImg.onload = () => { $('spick').__h = $('rpick').__h = ''; if ($('solov').classList.contains('show')) renderSolo(); if (V && V.phase === 'lobby') renderRoom(); else if (V && V.phase !== 'loading') renderHUD(); }; artImg.src = window.ARTE_SRC;
+artImg.onload = artImg2.onload = () => { $('spick').__h = $('rpick').__h = ''; if ($('solov').classList.contains('show')) renderSolo(); if (V && V.phase === 'lobby') renderRoom(); else if (V && V.phase !== 'loading') renderHUD(); }; artImg.src = window.ARTE_SRC; if (AM2) artImg2.src = window.ARTE2_SRC;
 requestAnimationFrame(frame);
 }
 </script>

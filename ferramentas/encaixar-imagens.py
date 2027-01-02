@@ -116,7 +116,7 @@ for it in ITENS:
     for (q,_),p in zip(qs,P):
       x0,y0,x1,y1=caixa(q);q=Image.fromarray(q[y0:y1,x0:x1]);s=px/(max(q.size) if md=='icone' else q.height);q=menor(q,q.width*s,q.height*s)
       if md=='icone': c=Image.new('RGBA',(px,px));c.paste(q,((px-q.width)//2,(px-q.height)//2));q=c
-      ui[k+(':'+p if p else '')]=url(q,92)
+      ui[it.get('como',k)+(':'+p if p else '')]=url(q,92)
   else:
     if md=='chapa':
       a=np.array(im.convert('RGBA'));c,r=it['grade'];qs=[(a[H*j//r:H*(j+1)//r,W*i//c:W*(i+1)//c],None) for j in range(r) for i in range(c)]

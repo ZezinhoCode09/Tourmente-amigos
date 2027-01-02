@@ -77,5 +77,21 @@
 {"id": "G10", "arq": "G10-logo.png", "nome": "Logo", "tela": [1536, 1024], "grade": [1, 1], "n": 1, "modo": "logo", "m": 150, "px": 360, "fundo": "green"},
 {"id": "G11", "arq": "G11-tela-inicial.png", "nome": "Tela inicial", "tela": [1536, 1024], "grade": [1, 1], "n": 1, "modo": "tela", "m": null, "px": 1080, "fundo": null},
 {"id": "G12a", "arq": "G12-vitoria.png", "nome": "Tela de vitória", "tela": [1536, 1024], "grade": [1, 1], "n": 1, "modo": "tela", "m": null, "px": 1080, "fundo": null},
-{"id": "G12b", "arq": "G12-derrota.png", "nome": "Tela de derrota", "tela": [1536, 1024], "grade": [1, 1], "n": 1, "modo": "tela", "m": null, "px": 1080, "fundo": null}
+{"id": "G12b", "arq": "G12-derrota.png", "nome": "Tela de derrota", "tela": [1536, 1024], "grade": [1, 1], "n": 1, "modo": "tela", "m": null, "px": 1080, "fundo": null},
+{"id": "N1", "arq": "N1-piso-submarino.png", "nome": "Piso submarino", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "chao", "m": 12, "px": 512, "fundo": null},
+{"id": "N2", "arq": "N2-corais.png", "nome": "Corais", "tela": [1536, 1024], "grade": [2, 1], "n": 2, "modo": "objeto", "m": 2.6, "px": 128, "fundo": null},
+{"id": "N3", "arq": "N3-casa-de-coral.png", "nome": "Casa de coral", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 6.5, "px": 288, "fundo": null},
+{"id": "N4", "arq": "N4-algas.png", "nome": "Algas", "tela": [1536, 1024], "grade": [2, 1], "n": 2, "modo": "objeto", "m": 4, "px": 168, "fundo": null},
+{"id": "N5", "arq": "N5-ostra.png", "nome": "Ostra com pérola", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 1.5, "px": 96, "fundo": null},
+{"id": "N6", "arq": "N6-peixe.png", "nome": "Peixe", "tela": [1024, 1024], "grade": [2, 2], "n": 4, "modo": "voa", "m": 0.8, "px": 56, "fundo": null, "fps": 7},
+{"id": "N7", "arq": "N7-agua-viva.png", "nome": "Água-viva", "tela": [1024, 1024], "grade": [2, 2], "n": 4, "modo": "voa", "m": 2.4, "px": 128, "fundo": null, "fps": 4},
+{"id": "N8", "arq": "N8-caranguejo.png", "nome": "Caranguejo", "tela": [1024, 1024], "grade": [2, 2], "n": 4, "modo": "bicho", "m": 1.1, "px": 72, "fundo": null, "fps": 7},
+{"id": "N9", "arq": "N9-totem-das-mares.png", "nome": "Totem das marés", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 5.5, "px": 232, "fundo": null},
+{"id": "N10", "arq": "N10-arco-aquatico.png", "nome": "Arco aquático", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 7.5, "px": 256, "fundo": null},
+{"id": "N11", "arq": "N11-estandarte-aquatico.png", "nome": "Estandarte aquático", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 5, "px": 224, "fundo": null},
+{"id": "N12", "arq": "N12-esqueleto-de-baleia.png", "nome": "Esqueleto de baleia", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 4, "px": 144, "fundo": null},
+{"id": "N13", "arq": "N13-pedra-de-mangue.png", "nome": "Pedra de mangue", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "objeto", "m": 2.2, "px": 96, "fundo": null},
+{"id": "N14", "arq": "N14-bolhas.png", "nome": "Bolhas", "tela": [1024, 1024], "grade": [2, 2], "n": 4, "modo": "voa", "m": 0.9, "px": 40, "fundo": null},
+{"id": "N20", "arq": "N20-emblema-mare.png", "nome": "Emblema da Maré", "tela": [1024, 1024], "grade": [1, 1], "n": 1, "modo": "icone", "m": 56, "px": 128, "fundo": null, "partes": ["mare"], "como": "G3"},
+{"id": "N21", "arq": "N21-melhorias-mare.png", "nome": "Melhorias da Maré", "tela": [1536, 512], "grade": [3, 1], "n": 3, "modo": "icone", "m": 40, "px": 96, "fundo": null, "partes": ["m1", "m2", "m3"], "como": "G13"}
 ]

@@ -3,7 +3,7 @@ const fs=require('fs');fs.mkdirSync('out',{recursive:true});const C=require('./m
 const FA=Object.keys(C.FACTIONS),HE=Object.keys(C.HEROES),COMB=[];for(const h of HE)for(const f of FA)COMB.push([h,f]);
 const VIVE=2; // verificações de bug a cada N passos
 function match(i,opt={}){const K=opt.core||C,seed=50000+i,rx=K.mulberry(seed^0x5bd1e995),emits=[];
- const g=new K.Game({rand:K.mulberry(seed),emit(){}});const foco=i%12,cs=[COMB[foco]];for(let k=1;k<8;k++)cs.push(COMB[Math.floor(rx()*12)]);
+ const g=new K.Game({rand:K.mulberry(seed),emit(){}});const foco=i%COMB.length,cs=[COMB[foco]];for(let k=1;k<8;k++)cs.push(COMB[Math.floor(rx()*COMB.length)]);
  const pos=Math.floor(rx()*8);[cs[0],cs[pos]]=[cs[pos],cs[0]];
  for(let k=0;k<8;k++){g.slots[k]=g.newPlayer(k,'B'+k,cs[k][1],true);g.slots[k].hero=cs[k][0]}
  const R={i,seed,foco:pos,c:cs.map(x=>x.join('+')),b:[],bug:[],sells:0,dur:[]};const bug=(t,x)=>{if(R.bug.length<40)R.bug.push([g.step,t,x])};

@@ -520,6 +520,8 @@
   const KEYS = Object.keys(S);
   const COLS = 16, ROWS = Math.ceil(KEYS.length * FR / COLS);
   const INDEX = {}; KEYS.forEach((k, i) => INDEX[k] = i * FR);
+  // Maré Primordial só tem arte desenhada: se ela não carregar, usa o boneco antigo mais parecido
+  for (const [k, q] of Object.entries({ sapo: 'saq', cusp: 'dria', trai: 'espe', casc: 'guar', xmar: 'drui', cach: 'abom', diab: 'lich', sace: 'ritu', naga: 'serp' })) INDEX[k] = INDEX[q];
 
   let built = null;
   function build() {

@@ -32,7 +32,7 @@ jobs:
           cp -r index.html core.js sprites.js opcoes.js rede.js assets _site/
           # muda o endereço dos scripts a cada publicação, para o navegador não misturar versão nova com antiga
           sed -i -E "s#(<script src=\"[a-z/]+\.js)\"#\1?v=${GITHUB_SHA::7}\"#" _site/index.html
-          test "$(grep -c '?v=' _site/index.html)" -ge 6
+          test "$(grep -c '?v=' _site/index.html)" -ge 7
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
