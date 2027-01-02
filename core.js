@@ -135,43 +135,43 @@ function defSpell(d) {
 
 const FACTIONS = {
   ferro: { n: 'Legião de Ferro', d: 'Infantaria disciplinada, curandeiras e balistas de longo alcance.', squads: [
-    { k: 'lanc', n: 'Lanceiros', cost: 30, count: 6, u: { hp: 140, dmg: 11, as: 1.1, range: .8, speed: 3, shape: 'inf', size: 1 } },
+    { k: 'lanc', n: 'Lanceiros', cost: 30, count: 6, u: { hp: 135, dmg: 11, as: 1.1, range: .8, speed: 3, shape: 'inf', size: 1 } },
     { k: 'best', n: 'Besteiros', cost: 40, count: 5, u: { hp: 70, dmg: 15, as: 1.5, range: 9, speed: 2.8, shape: 'archer', size: 1, proj: 1 } },
     { k: 'cour', n: 'Couraçados', cost: 90, count: 3, u: { hp: 650, dmg: 30, as: 1.5, range: 1, speed: 3.8, shape: 'beast', size: 1.25 } },
-    { k: 'cler', n: 'Clérigas', cost: 60, count: 3, u: { hp: 70, dmg: 6, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [26, 2, 8] } },
-    { k: 'bali', n: 'Balistas', cost: 120, count: 1, u: { hp: 320, dmg: 75, as: 3.5, range: 18, speed: 2, shape: 'siege', size: 1, proj: 1, splash: [2.6, .75] } },
+    { k: 'cler', n: 'Clérigas', cost: 60, count: 3, u: { hp: 70, dmg: 6, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [30, 2, 8] } },
+    { k: 'bali', n: 'Balistas', cost: 120, count: 1, u: { hp: 320, dmg: 80, as: 3.5, range: 18, speed: 2, shape: 'siege', size: 1, proj: 1, splash: [2.6, .75] } },
   ], upg: [
-    { k: 'f1', n: 'Escudos de Torre', cost: 300, d: 'Corpo a corpo +30% vida', a: s => { if (s.range < 2) s.hp *= 1.3; } },
-    { k: 'f2', n: 'Gatilho Rápido', cost: 350, d: 'À distância ataca 30% mais rápido', a: s => { if (s.range >= 2) s.as /= 1.3; } },
-    { k: 'f3', n: 'Fé Inabalável', cost: 300, d: 'Curas valem 1,65x', a: s => { if (s.heal) s.heal = [s.heal[0] * 1.65, s.heal[1], s.heal[2]]; } },
+    { k: 'f1', n: 'Escudos de Torre', cost: 300, d: 'Corpo a corpo +35% vida', a: s => { if (s.range < 2) s.hp *= 1.35; } },
+    { k: 'f2', n: 'Gatilho Rápido', cost: 350, d: 'À distância ataca 40% mais rápido', a: s => { if (s.range >= 2) s.as /= 1.4; } },
+    { k: 'f3', n: 'Fé Inabalável', cost: 300, d: 'Curas valem 2x', a: s => { if (s.heal) s.heal = [s.heal[0] * 2, s.heal[1], s.heal[2]]; } },
   ] },
   cinza: { n: 'Clã Cinzento', d: 'Hordas baratas, brutamontes que esmagam em área e tambores de guerra.', squads: [
     { k: 'saq', n: 'Saqueadores', cost: 30, count: 8, u: { hp: 85, dmg: 10, as: 1, range: .8, speed: 3.4, shape: 'inf', size: 1 } },
-    { k: 'mach', n: 'Lança-machados', cost: 45, count: 5, u: { hp: 95, dmg: 19, as: 1.9, range: 7.5, speed: 3, shape: 'archer', size: 1, proj: 1 } },
-    { k: 'brut', n: 'Brutamontes', cost: 110, count: 2, u: { hp: 1050, dmg: 45, as: 1.8, range: 1.2, speed: 2.6, shape: 'giant', size: 1.6, splash: [1.8, .5] } },
+    { k: 'mach', n: 'Lança-machados', cost: 45, count: 5, u: { hp: 95, dmg: 18, as: 1.9, range: 7.5, speed: 3, shape: 'archer', size: 1, proj: 1 } },
+    { k: 'brut', n: 'Brutamontes', cost: 110, count: 2, u: { hp: 1000, dmg: 45, as: 1.8, range: 1.2, speed: 2.6, shape: 'giant', size: 1.6, splash: [1.8, .5] } },
     { k: 'tamb', n: 'Xamãs do Tambor', cost: 70, count: 2, u: { hp: 90, dmg: 8, as: 1.6, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, aura: { as: .15 } } },
-    { k: 'lobo', n: 'Lobeiros', cost: 80, count: 4, u: { hp: 280, dmg: 22, as: 1.2, range: .9, speed: 5, shape: 'beast', size: 1.15, crit: [.15, 2] } },
+    { k: 'lobo', n: 'Lobeiros', cost: 80, count: 4, u: { hp: 270, dmg: 22, as: 1.2, range: .9, speed: 5, shape: 'beast', size: 1.15, crit: [.15, 2] } },
   ], upg: [
-    { k: 'c1', n: 'Fúria de Sangue', cost: 400, d: 'Todo o exército +12% dano', a: s => { s.dmg *= 1.12; } },
-    { k: 'c2', n: 'Couro Grosso', cost: 300, d: 'Corpo a corpo +25% vida', a: s => { if (s.range < 2) s.hp *= 1.25; } },
+    { k: 'c1', n: 'Fúria de Sangue', cost: 400, d: 'Todo o exército +11% dano', a: s => { s.dmg *= 1.11; } },
+    { k: 'c2', n: 'Couro Grosso', cost: 300, d: 'Corpo a corpo +18% vida', a: s => { if (s.range < 2) s.hp *= 1.18; } },
     { k: 'c3', n: 'Machados Serrilhados', cost: 300, d: 'À distância: 12% de crítico ×2,5', a: s => { if (s.range >= 2 && !s.crit) s.crit = [.12, 2.5]; } },
   ] },
   palida: { n: 'Corte Pálida', d: 'Mortos famintos que roubam vida, golens enormes e espectros esquivos.', squads: [
-    { k: 'carn', n: 'Carniçais', cost: 25, count: 8, u: { hp: 70, dmg: 9, as: .9, range: .8, speed: 3.6, shape: 'inf', size: .95, lifesteal: .22 } },
+    { k: 'carn', n: 'Carniçais', cost: 25, count: 8, u: { hp: 73, dmg: 9, as: .9, range: .8, speed: 3.6, shape: 'inf', size: .95, lifesteal: .22 } },
     { k: 'osso', n: 'Arqueiros Ossudos', cost: 35, count: 6, u: { hp: 55, dmg: 12, as: 1.5, range: 8, speed: 2.8, shape: 'archer', size: 1, proj: 1 } },
-    { k: 'golem', n: 'Golem de Carne', cost: 120, count: 1, u: { hp: 1950, dmg: 50, as: 2, range: 1.4, speed: 2.2, shape: 'giant', size: 2, splash: [2, .4] } },
-    { k: 'necr', n: 'Necrólogos', cost: 70, count: 2, u: { hp: 80, dmg: 12, as: 1.8, range: 7, speed: 2.6, shape: 'caster', size: 1, proj: 1, aura: { dmg: .12 } } },
-    { k: 'espe', n: 'Espectros', cost: 90, count: 3, u: { hp: 230, dmg: 20, as: 1.3, range: 2.5, speed: 4.2, shape: 'flyer', size: 1, evade: .32, fly: 1 } },
+    { k: 'golem', n: 'Golem de Carne', cost: 120, count: 1, u: { hp: 2050, dmg: 50, as: 2, range: 1.4, speed: 2.2, shape: 'giant', size: 2, splash: [2, .4] } },
+    { k: 'necr', n: 'Necrólogos', cost: 70, count: 2, u: { hp: 80, dmg: 12, as: 1.8, range: 7, speed: 2.6, shape: 'caster', size: 1, proj: 1, aura: { dmg: .16 } } },
+    { k: 'espe', n: 'Espectros', cost: 90, count: 3, u: { hp: 250, dmg: 20, as: 1.3, range: 2.5, speed: 4.2, shape: 'flyer', size: 1, evade: .32, fly: 1 } },
   ], upg: [
-    { k: 'p1', n: 'Fome Eterna', cost: 350, d: 'Corpo a corpo rouba +12% de vida', a: s => { if (s.range < 2) s.lifesteal = (s.lifesteal || 0) + .12; } },
+    { k: 'p1', n: 'Fome Eterna', cost: 350, d: 'Corpo a corpo rouba +25% de vida', a: s => { if (s.range < 2) s.lifesteal = (s.lifesteal || 0) + .25; } },
     { k: 'p2', n: 'Ossos Endurecidos', cost: 400, d: 'Todo o exército +18% vida', a: s => { s.hp *= 1.18; } },
     { k: 'p3', n: 'Flechas Pútridas', cost: 300, d: 'Arqueiros causam dano em área', a: s => { if (s.shape === 'archer' && !s.splash) s.splash = [1.5, .5]; } },
   ] },
   verde: { n: 'Círculo Verde', d: 'Lâminas que ricocheteiam, guardiões com espinhos e druidas que curam.', squads: [
-    { k: 'caca', n: 'Caçadoras', cost: 45, count: 4, u: { hp: 150, dmg: 14, as: 1.4, range: 4.5, speed: 3.8, shape: 'inf', size: 1, proj: 1, bounce: [2, .7] } },
-    { k: 'dria', n: 'Dríades', cost: 40, count: 4, u: { hp: 80, dmg: 12, as: 1.3, range: 8, speed: 3.2, shape: 'archer', size: 1, proj: 1 } },
-    { k: 'guar', n: 'Guardiões de Casca', cost: 100, count: 2, u: { hp: 1000, dmg: 28, as: 1.6, range: 1.2, speed: 2.4, shape: 'giant', size: 1.6, thorns: .25 } },
-    { k: 'drui', n: 'Druidas', cost: 65, count: 3, u: { hp: 90, dmg: 7, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [26, 2.2, 8] } },
+    { k: 'caca', n: 'Caçadoras', cost: 45, count: 4, u: { hp: 158, dmg: 14, as: 1.4, range: 4.5, speed: 3.8, shape: 'inf', size: 1, proj: 1, bounce: [2, .7] } },
+    { k: 'dria', n: 'Dríades', cost: 40, count: 4, u: { hp: 92, dmg: 12, as: 1.3, range: 8, speed: 3.2, shape: 'archer', size: 1, proj: 1 } },
+    { k: 'guar', n: 'Guardiões de Casca', cost: 100, count: 2, u: { hp: 1120, dmg: 28, as: 1.6, range: 1.2, speed: 2.4, shape: 'giant', size: 1.6, thorns: .25 } },
+    { k: 'drui', n: 'Druidas', cost: 65, count: 3, u: { hp: 90, dmg: 7, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1, proj: 1, heal: [28, 2.2, 8] } },
     { k: 'mari', n: 'Mariposas Gigantes', cost: 110, count: 2, u: { hp: 420, dmg: 26, as: 1.6, range: 6, speed: 4, shape: 'flyer', size: 1.3, proj: 1, bounce: [3, .75], fly: 1 } },
   ], upg: [
     { k: 'v1', n: 'Seiva Viva', cost: 300, d: 'Todo o exército +15% vida', a: s => { s.hp *= 1.15; } },
@@ -188,25 +188,25 @@ const CHAMPS = [
   { k: 'merc', n: 'Mercenários', cost: 120, count: 4, u: { hp: 380, dmg: 20, as: 1.1, range: .9, speed: 3.4, shape: 'inf', size: 1.1 } },
   { k: 'cacr', n: 'Caçadores de Recompensa', cost: 150, count: 3, u: { hp: 200, dmg: 22, as: 1.4, range: 10, speed: 3, shape: 'archer', size: 1.05, proj: 1, crit: [.1, 2] } },
   // Legião de Ferro
-  { k: 'pala', fac: 'ferro', n: 'Paladino Grão-Mestre', cost: 275, count: 1, u: { hp: 1500, dmg: 30, as: 1.2, range: 1, speed: 3.2, shape: 'inf', size: 1.5, armor: .1, heal: [60, 1.6, 7] } },
-  { k: 'cata', fac: 'ferro', n: 'Catapulta Rubra', cost: 400, count: 1, u: { hp: 320, dmg: 115, as: 4, range: 22, speed: 1.6, shape: 'siege', size: 1.3, proj: 1, splash: [3.5, .7] } },
-  { k: 'grif', fac: 'ferro', n: 'Grifos Reais', cost: 500, count: 2, u: { hp: 1400, dmg: 55, as: 1.2, range: 1.2, speed: 5, shape: 'flyer', size: 1.6, fly: 1, crit: [.2, 2] } },
-  { k: 'colo', fac: 'ferro', n: 'Colosso de Aço', cost: 700, count: 1, u: { hp: 7200, dmg: 45, as: 1, range: 1.4, speed: 1.8, shape: 'siege', size: 2.4, armor: .15 } },
+  { k: 'pala', fac: 'ferro', n: 'Paladino Grão-Mestre', cost: 275, count: 1, u: { hp: 1500, dmg: 30, as: 1.2, range: 1, speed: 3.2, shape: 'inf', size: 1.5, armor: .1, heal: [55, 1.6, 7] } },
+  { k: 'cata', fac: 'ferro', n: 'Catapulta Rubra', cost: 400, count: 1, u: { hp: 320, dmg: 88, as: 4, range: 22, speed: 1.6, shape: 'siege', size: 1.3, proj: 1, splash: [3.5, .7] } },
+  { k: 'grif', fac: 'ferro', n: 'Grifos Reais', cost: 500, count: 2, u: { hp: 1200, dmg: 55, as: 1.2, range: 1.2, speed: 5, shape: 'flyer', size: 1.6, fly: 1, crit: [.2, 2] } },
+  { k: 'colo', fac: 'ferro', n: 'Colosso de Aço', cost: 700, count: 1, u: { hp: 5700, dmg: 45, as: 1, range: 1.4, speed: 1.8, shape: 'siege', size: 2.4, armor: .15 } },
   // Clã Cinzento
-  { k: 'xama', fac: 'cinza', n: 'Grande Xamã', cost: 300, count: 1, u: { hp: 450, dmg: 20, as: 1.6, range: 7, speed: 2.6, shape: 'caster', size: 1.3, proj: 1, bounce: [4, .75], aura: { as: .15 } } },
-  { k: 'chef', fac: 'cinza', n: 'Chefe de Guerra', cost: 625, count: 1, u: { hp: 1100, dmg: 55, as: 1.4, range: 1.2, speed: 3.6, shape: 'giant', size: 1.7, splash: [2, .6], aura: { dmg: .1 } } },
-  { k: 'serp', fac: 'cinza', n: 'Serpe do Deserto', cost: 950, count: 1, u: { hp: 2000, dmg: 80, as: 1.8, range: 4, speed: 4, shape: 'flyer', size: 2.2, proj: 1, bounce: [5, .8], fly: 1 } },
-  { k: 'tita', fac: 'cinza', n: 'Titã', cost: 1125, count: 1, u: { hp: 3800, dmg: 90, as: 1.4, range: 1.6, speed: 2.4, shape: 'giant', size: 2.6, splash: [2.2, .6] } },
+  { k: 'xama', fac: 'cinza', n: 'Grande Xamã', cost: 300, count: 1, u: { hp: 580, dmg: 20, as: 1.6, range: 7, speed: 2.6, shape: 'caster', size: 1.3, proj: 1, bounce: [4, .75], aura: { as: .15 } } },
+  { k: 'chef', fac: 'cinza', n: 'Chefe de Guerra', cost: 625, count: 1, u: { hp: 1900, dmg: 60, as: 1.4, range: 1.2, speed: 3.6, shape: 'giant', size: 1.7, splash: [2, .6], aura: { dmg: .1 } } },
+  { k: 'serp', fac: 'cinza', n: 'Serpe do Deserto', cost: 950, count: 1, u: { hp: 2300, dmg: 84, as: 1.8, range: 4, speed: 4, shape: 'flyer', size: 2.2, proj: 1, bounce: [5, .8], fly: 1 } },
+  { k: 'tita', fac: 'cinza', n: 'Titã', cost: 1125, count: 1, u: { hp: 4600, dmg: 92, as: 1.4, range: 1.6, speed: 2.4, shape: 'giant', size: 2.6, splash: [2.2, .6] } },
   // Corte Pálida
   { k: 'ritu', fac: 'palida', n: 'Ritualista', cost: 200, count: 1, u: { hp: 350, dmg: 14, as: 1.5, range: 6, speed: 2.6, shape: 'caster', size: 1.3, proj: 1, aura: { as: .18 } } },
-  { k: 'lich', fac: 'palida', n: 'Lich Ancestral', cost: 400, count: 1, u: { hp: 550, dmg: 55, as: 2, range: 9, speed: 2.4, shape: 'caster', size: 1.4, proj: 1, splash: [2.5, .6], aura: { dmg: .12 } } },
-  { k: 'abom', fac: 'palida', n: 'Abominação', cost: 575, count: 1, u: { hp: 3200, dmg: 55, as: 1.6, range: 1.4, speed: 2.4, shape: 'giant', size: 2.2, splash: [1.8, .4], lifesteal: .2 } },
-  { k: 'drag', fac: 'palida', n: 'Dragão de Ossos', cost: 775, count: 1, u: { hp: 2500, dmg: 85, as: 2, range: 6, speed: 3.6, shape: 'flyer', size: 2.3, proj: 1, splash: [3, .6], fly: 1 } },
+  { k: 'lich', fac: 'palida', n: 'Lich Ancestral', cost: 400, count: 1, u: { hp: 600, dmg: 55, as: 2, range: 9, speed: 2.4, shape: 'caster', size: 1.4, proj: 1, splash: [2.5, .6], aura: { dmg: .12 } } },
+  { k: 'abom', fac: 'palida', n: 'Abominação', cost: 575, count: 1, u: { hp: 3500, dmg: 55, as: 1.6, range: 1.4, speed: 2.4, shape: 'giant', size: 2.2, splash: [1.8, .4], lifesteal: .2 } },
+  { k: 'drag', fac: 'palida', n: 'Dragão de Ossos', cost: 775, count: 1, u: { hp: 2800, dmg: 85, as: 2, range: 6, speed: 3.6, shape: 'flyer', size: 2.3, proj: 1, splash: [3, .6], fly: 1 } },
   // Círculo Verde
-  { k: 'fada', fac: 'verde', n: 'Rainha das Fadas', cost: 350, count: 1, u: { hp: 650, dmg: 24, as: 1.3, range: 6, speed: 4, shape: 'flyer', size: 1.2, proj: 1, fly: 1, evade: .25, heal: [60, 1.2, 9] } },
-  { k: 'cent', fac: 'verde', n: 'Centauras Arqueiras', cost: 525, count: 2, u: { hp: 600, dmg: 32, as: 1.3, range: 10, speed: 4.5, shape: 'beast', size: 1.3, proj: 1, bounce: [2, .7] } },
-  { k: 'urso', fac: 'verde', n: 'Urso Guardião', cost: 650, count: 1, u: { hp: 3000, dmg: 60, as: 1.3, range: 1.2, speed: 3.8, shape: 'beast', size: 2, crit: [.2, 2], thorns: .15 } },
-  { k: 'anci', fac: 'verde', n: 'Ancião da Floresta', cost: 1300, count: 1, u: { hp: 4400, dmg: 70, as: 1.6, range: 1.6, speed: 2, shape: 'giant', size: 2.6, splash: [2.2, .5], thorns: .3, heal: [80, 2, 8] } },
+  { k: 'fada', fac: 'verde', n: 'Rainha das Fadas', cost: 350, count: 1, u: { hp: 820, dmg: 24, as: 1.3, range: 6, speed: 4, shape: 'flyer', size: 1.2, proj: 1, fly: 1, evade: .25, heal: [70, 1.2, 9] } },
+  { k: 'cent', fac: 'verde', n: 'Centauras Arqueiras', cost: 525, count: 2, u: { hp: 740, dmg: 35, as: 1.3, range: 10, speed: 4.5, shape: 'beast', size: 1.3, proj: 1, bounce: [2, .7] } },
+  { k: 'urso', fac: 'verde', n: 'Urso Guardião', cost: 650, count: 1, u: { hp: 3500, dmg: 68, as: 1.3, range: 1.2, speed: 3.8, shape: 'beast', size: 2, crit: [.2, 2], thorns: .15 } },
+  { k: 'anci', fac: 'verde', n: 'Ancião da Floresta', cost: 1300, count: 1, u: { hp: 5400, dmg: 80, as: 1.6, range: 1.6, speed: 2, shape: 'giant', size: 2.6, splash: [2.2, .5], thorns: .3, heal: [80, 2, 8] } },
 ];
 // campeões que um jogador pode comprar: os genéricos e os da própria facção
 const champsFor = fac => CHAMPS.filter(c => !c.fac || c.fac === fac);
@@ -268,7 +268,7 @@ const NCELLS = GRID.cols * GRID.rows;
 const HEROES = {
   miguel: { n: 'Miguel Jackinho Travesso', sp: 'Travadinha', area: 5, d: 'Você escolhe uma área de 5×5 quadrados: um gritinho trava os inimigos ali por 2s e depois eles atacam 25% mais devagar por mais 2s.' },
   igor: { n: 'I.G.O.R', full: 'Issac Gamote Otavius Roka', sp: 'Trambicagem', area: 0, d: 'Vale para o mapa todo. Tira 1 de 4 cartas: tropa básica extra; +12% de ataque ou vida por 6s; rouba 10% do ouro do inimigo (mín. 15); ou rouba 3% do Sangue dele depois da luta (mín. 30, máx. 150). Petlove: 1 vez por partida, por 180 de Sangue, invoca 2 dos seus bichos por 15s.' },
-  axe: { n: 'Axé Rosa', sp: 'Welcome to the web world', area: 4, d: 'Você escolhe uma área de 4×4 quadrados: durante 5s caem 2 códigos por inimigo ali (mín. 10, máx. 24), 28 de dano cada (42 depois da 5ª rodada).' },
+  axe: { n: 'Axé Rosa', sp: 'Welcome to the web world', area: 4, d: 'Você escolhe uma área de 4×4 quadrados: durante 5s caem 2 códigos por inimigo ali (mín. 10, máx. 24), 28 de dano cada (50 depois da 5ª rodada).' },
 };
 // Herói não luta: fica na beira da arena e solta o poder 1 vez por luta.
 const SQ = 3; // tamanho de um quadrado em metros (igual à grade de construção)
@@ -687,7 +687,7 @@ class Arena {
       this.ev.push({ k: 'spell', h, x: ax, z: az, card, txt, pid: S.pid, side: si });
     } else if (h === 'axe') {
       const n = this.inArea(si, cx, cz, half).length;
-      S.web = 5; S.wx = cx; S.wz = cz; S.whalf = half; S.wleft = Math.min(24, Math.max(10, n * 2)); S.wdmg = this.late ? 42 : 28; S.wacc = 0;
+      S.web = 5; S.wx = cx; S.wz = cz; S.whalf = half; S.wleft = Math.min(24, Math.max(10, n * 2)); S.wdmg = this.late ? 50 : 28; S.wacc = 0;
       this.ev.push({ k: 'spell', h, x: cx, z: cz, half, pid: S.pid, side: si });
     }
     return true;
@@ -1268,5 +1268,5 @@ class Game {
   }
 }
 
-root.Core = { VERSAO: '0.12.2', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
+root.Core = { VERSAO: '0.12.3', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-# Torneio Carmesim (protótipo 0.12.2)
+# Torneio Carmesim (protótipo 0.12.3)
 
 Auto-batalha em arena para até 8 jogadores, inspirada nas regras dos mapas custom de Blood Tournament (WC3).
 Nomes, unidades e visual são originais, então dá para publicar sem problema de direitos.
@@ -30,7 +30,7 @@ Nomes, unidades e visual são originais, então dá para publicar sem problema d
 - O jogador solta o poder 1 vez por luta (botão embaixo ou tecla Q) e escolhe a área com o mouse.
 - Miguel Jackinho Travesso: área 5×5 quadrados, trava os inimigos ali por 2s e depois deixa eles 25% mais lentos para atacar por mais 2s.
 - I.G.O.R: mapa todo. Tira 1 de 4 cartas (25% cada): tropa básica extra; +12% ataque ou vida por 6s; rouba 10% do ouro do inimigo (mín. 15); ou rouba 3% do Sangue dele depois da luta (mín. 30, máx. 150).
-- Axé Rosa: área 4×4 quadrados, durante 5s caem 2 códigos por inimigo da área (mín. 10, máx. 24), 28 de dano (42 a partir da Rodada 6) em quem estiver no quadrado. Toca um dos 4 áudios, sorteado.
+- Axé Rosa: área 4×4 quadrados, durante 5s caem 2 códigos por inimigo da área (mín. 10, máx. 24), 28 de dano (50 a partir da Rodada 6) em quem estiver no quadrado. Toca um dos 4 áudios, sorteado.
 - Bots soltam o poder sozinhos onde há mais inimigos.
 - Na tela de escolha, o som do herói toca só no clique, no máximo 1 vez a cada 20s por herói.
 
@@ -60,6 +60,11 @@ O modo online não funciona dentro do Claude (o navegador bloqueia WebRTC ali). 
 **GitHub Pages**: suba os arquivos (com `sprites.js`, `opcoes.js`, `rede.js` e a pasta `assets`) num repositório e ative Pages em Settings > Pages.
 
 Dicas: o jogo roda no navegador do líder, então ele precisa deixar a aba aberta e visível. Se ele sair, outro jogador assume.
+
+## Novidades da versão 0.12.3
+- **Equilíbrio das facções**, medido em 300 partidas de bots antes e depois. Títulos antes: Ferro 21%, Cinza 17%, Pálida 11%, Verde 2%. Depois: 12%, 12%, 16% e 9%.
+- Ferro: Clérigas e Balistas mais fortes, melhorias melhores, campeões mais fracos. Cinza: Lança-machados, Brutamontes, Lobeiros e melhorias um pouco mais fracos, campeões mais fortes. Pálida e Verde: tropas e campeões mais fortes.
+- Axé Rosa: 50 de dano por código a partir da Rodada 6 (era 42).
 
 ## Novidades da versão 0.12.2
 - **Campo maior**: até 140 unidades por lado começam em campo (eram 70).
