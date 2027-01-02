@@ -2,7 +2,7 @@
 // Roda igual no anfitrião e nos clientes: só usa + - * / e sqrt dentro da simulação.
 (function (root) {
 const DT = 0.05;
-const ACTIVE_CAP = 70;
+const ACTIVE_CAP = 140;
 const MAX_T = 75;
 const BONUS_T = 40;
 const PCOL = ['#e03131', '#1c7ed6', '#2f9e44', '#f08c00', '#9c36b5', '#1098ad', '#e64980', '#a5a5a5'];
@@ -295,7 +295,7 @@ function finish(s, k) {
   s.clus = !!s.splash && (s.role === 'art' || s.role2 === 'art');         // mira onde há mais gente junta
   return s;
 }
-// Monta o exército: herói e campeões primeiro, depois cada quadrado da frente para trás.
+// Monta o exército na ordem da grade, da frente para trás.
 // Cada unidade sai com posição d (distância do centro, para o lado do dono) e z.
 function lay(n, cd, cz, size) {
   const k = Math.ceil(Math.sqrt(n)), nr = Math.ceil(n / k), sp = Math.max(Math.min(GRID.cell / k, 1.2), size * .95), out = [];
@@ -308,27 +308,22 @@ function buildArmy(d) {
   const front = GRID.front - 1.5, back = GRID.front + GRID.cols * GRID.cell + 1.5;
   const cs = {};
   const champStats = k => cs[k] || (cs[k] = finish(Object.assign({}, CHAMP[k].u, { name: CHAMP[k].n, champ: 1 }), k));
-  // campeões posicionados na grade entram primeiro (sempre em campo)
+  // ordem da grade, igual para campeões e tropas: coluna da frente primeiro e, em cada coluna, de cima para baixo
+  const st = {};
   for (const c of Object.keys(d.cells || {}).map(Number).sort((a, b) => (a % GRID.cols) - (b % GRID.cols) || a - b)) {
-    const v = d.cells[c]; if (typeof v !== 'string' || v.slice(0, 2) !== 'c:' || !CHAMP[v.slice(2)]) continue;
-    const C0 = CHAMP[v.slice(2)], s = champStats(C0.k), L = cellLocal(c);
-    for (const [dd, zz] of lay(C0.count, L.d, L.z, s.size)) out.push({ s, value: C0.cost / 4, d: dd, z: zz });
+    const v = d.cells[c], L = cellLocal(c), C0 = typeof v === 'string' && v.slice(0, 2) === 'c:' ? CHAMP[v.slice(2)] : null;
+    if (C0) { const s = champStats(C0.k); for (const [dd, zz] of lay(C0.count, L.d, L.z, s.size)) out.push({ s, value: C0.cost / 4, d: dd, z: zz }); continue; }
+    const sq = f.squads.find(q => q.k === v); if (!sq) continue;
+    const s = st[sq.k] || (st[sq.k] = squadStats(sq, d.upg, d.merc));
+    for (const [dd, zz] of lay(sq.count, L.d, L.z, s.size)) out.push({ s, value: sq.cost / sq.count, own: 1, d: dd, z: zz });
   }
-  // campeões sem quadrado (versões antigas): frente ou trás
+  // campeões sem quadrado (versões antigas): frente ou trás, por último
   let zi = 0;
   for (const c of CHAMPS) {
     const placed = Object.values(d.cells || {}).filter(v => v === 'c:' + c.k).length;
     const n = Math.max(0, (d.champs && d.champs[c.k] || 0) - placed) * c.count; if (!n) continue;
     const s = champStats(c.k);
     for (let i = 0; i < n; i++) { zi++; out.push({ s, value: c.cost / 4, d: s.range >= 2 ? back : front, z: (zi % 2 ? 1 : -1) * Math.ceil(zi / 2) * 3 }); }
-  }
-  const cells = Object.keys(d.cells || {}).map(Number).sort((a, b) => (a % GRID.cols) - (b % GRID.cols) || a - b);
-  const st = {};
-  for (const c of cells) {
-    const sq = f.squads.find(q => q.k === d.cells[c]); if (!sq) continue;
-    const s = st[sq.k] || (st[sq.k] = squadStats(sq, d.upg, d.merc));
-    const L = cellLocal(c);
-    for (const [dd, zz] of lay(sq.count, L.d, L.z, s.size)) out.push({ s, value: sq.cost / sq.count, own: 1, d: dd, z: zz });
   }
   if (d.merc === 'aux') { const A = MERCH.offers.aux, s = finish(Object.assign({ name: 'Mercenários' }, A.u), 'merc'); for (let i = 0; i < A.count; i++) out.unshift({ s, value: 0, d: front, z: (i - (A.count - 1) / 2) * 3 }); }
   const b0 = f.squads[0];
@@ -1273,5 +1268,5 @@ class Game {
   }
 }
 
-root.Core = { VERSAO: '0.12.1', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
+root.Core = { VERSAO: '0.12.2', LOBBY, sha, heirs, BOTN, armyShape, fit, sellValue, ECON, AI, MODS, MOD_ROUNDS, FURY_T, ORDERS, ROLES, ROLE_N, HORDES, BOSS, PVE, OBJ, MERCH, EMOTES, OPTS, SPELLS, defSpell, pveInfo, snapArea, median, finish, squadStats, prepTime, GOLD, PEASANTS, ACTIVE_CAP, MAX_T, BONUS_T, DT, SQ, areaCenter, RING, GRID, NCELLS, HEROES, cellLocal, autoCell, PCOL, PCN, FACTIONS, UPG, CHAMPS, CHAMP, champsFor, PETS, PET, PET_COST, PET_TIME, SCHEDULE, PLATS, stepLabel, Battle, Arena, Game, buildArmy, armyPts, desc, mulberry };
 })(typeof window !== 'undefined' ? window : globalThis);

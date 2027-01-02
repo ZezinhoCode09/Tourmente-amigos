@@ -122,4 +122,10 @@ T('Miguel trava por 2s e deixa lento por mais 2s', () => {
   const e = A.units.find(u => u.side === 1), t0 = A.t; let trava = 0, lento = 0; A.cast(0, e.x, e.z); while (e.stun > 0 || e.slow > 0) { A.step(C.DT); if (e.stun > 0) trava = A.t - t0; if (e.slow > 0) lento = A.t - t0; }
   assert(Math.abs(trava - 2) < .11 && Math.abs(lento - 4) < .16, trava + ' ' + lento);
 });
+T('entrada em campo: 140 por lado, na ordem dos quadrados, campeão sem privilégio', () => {
+  const p = exer('cinza', {}); for (let c = 0; c < 20; c++) { const q = Math.floor(c / 4) * C.GRID.cols + c % 4; p.cells[q] = 'saq'; } p.squads.saq = 20; p.cells[7] = 'c:merc'; p.champs.merc = 1; p.cells[C.GRID.cols * 2] = 'c:cacr'; p.champs.cacr = 1; p.squads.saq = 19;
+  const A = arena({}, p), S = A.sides[0], us = A.units.filter(u => u.side === 0); assert.equal(us.length, C.ACTIVE_CAP); assert.equal(C.ACTIVE_CAP, 140);
+  const nomes = [...us.map(u => u.s.name), ...S.reserve.slice().reverse().map(t => t.s.name)], sq = nomes.indexOf(C.CHAMP.cacr.n); assert.equal(sq, 16, 'campeão da 3ª linha da frente entra depois de 2 batalhões'); assert(S.reserve.some(t => t.s.name === C.CHAMP.merc.n), 'campeão no fundo espera como reforço');
+  const r = S.reserve[S.reserve.length - 1], n = S.reserve.length; A.dmg(us[0], 1e6, A.units.find(u => u.side === 1)); assert.equal(S.reserve.length, n - 1); const novo = A.units[A.units.length - 1]; assert.equal(novo.s, r.s); assert(Math.abs(novo.x) > A.plat.hx - 2, 'entra pelo fundo');
+});
 console.log(n + ' testes passaram');

@@ -1,4 +1,4 @@
-# Torneio Carmesim (protótipo 0.12.1)
+# Torneio Carmesim (protótipo 0.12.2)
 
 Auto-batalha em arena para até 8 jogadores, inspirada nas regras dos mapas custom de Blood Tournament (WC3).
 Nomes, unidades e visual são originais, então dá para publicar sem problema de direitos.
@@ -23,7 +23,7 @@ Nomes, unidades e visual são originais, então dá para publicar sem problema d
 - Venda de batalhões: 75% do Ouro, só na preparação, com desfazer. Campeões não podem ser vendidos.
 - Rodadas bônus (após a 2ª e a 5ª): camponeses, Invasão dos Mortos ou Caçada ao Chefe (só na segunda).
 - Torneio final: campeões comprados com Sangue (2 de aluguel para todos + 4 próprios de cada facção); chave 1x8, 4x5, 2x7, 3x6; quartas, semi e final. Quem perde disputa do 3º ao 8º lugar, ao mesmo tempo.
-- Até 70 unidades em campo por lado; o resto entra como reforço (como no mapa original).
+- Até 140 unidades em campo por lado, na ordem dos quadrados (coluna da frente primeiro, de cima para baixo), sem diferença entre campeões e tropas. O resto entra como reforço pelo fundo.
 
 ## Heróis
 - Escolha 1 herói + qualquer facção. O herói não luta: constrói e assiste da beira da arena.
@@ -60,6 +60,11 @@ O modo online não funciona dentro do Claude (o navegador bloqueia WebRTC ali). 
 **GitHub Pages**: suba os arquivos (com `sprites.js`, `opcoes.js`, `rede.js` e a pasta `assets`) num repositório e ative Pages em Settings > Pages.
 
 Dicas: o jogo roda no navegador do líder, então ele precisa deixar a aba aberta e visível. Se ele sair, outro jogador assume.
+
+## Novidades da versão 0.12.2
+- **Campo maior**: até 140 unidades por lado começam em campo (eram 70).
+- **Ordem de entrada**: segue os quadrados da preparação. Campeões não passam mais na frente das tropas.
+- **Online**: a sala do líder não some quando a aba dele fica escondida. O aviso de erro agora diz se a sala não existe ou se a rede bloqueou a ligação.
 
 ## Novidades da versão 0.12.1
 - **Axé Rosa** mais forte: cada código causa 28 de dano (era 8) e 42 a partir da Rodada 6 (era 12).
